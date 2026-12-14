@@ -8,6 +8,6 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
 
 public class FootworkRenderTypes {
-    public static final ResourceLocation white= new ResourceLocation("footwork", "textures/white.png");
+    public static final ResourceLocation white = ResourceLocation.fromNamespaceAndPath("footwork", "textures/white.png");
 
 }

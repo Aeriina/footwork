@@ -1,63 +1,43 @@
 package jackiecrazy.footwork.networking;
 
-import jackiecrazy.footwork.capability.resources.CombatData;
+import jackiecrazy.footwork.Footwork;
 import jackiecrazy.footwork.capability.timeslow.TimeSlowData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.jetbrains.annotations.NotNull;
 
-import java.util.function.BiConsumer;
-import java.util.function.Function;
-import java.util.function.Supplier;
+public record UpdateTimeSlowPacket(int e, double spd, int time) implements CustomPacketPayload {
+    public static final Type<UpdateTimeSlowPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Footwork.MODID, "update_time_slow"));
 
-public class UpdateTimeSlowPacket {
-    int e, time;
-    double spd;
+    public static final StreamCodec<FriendlyByteBuf, UpdateTimeSlowPacket> STREAM_CODEC = StreamCodec.of(
+            (buf, pkt) -> {
+                buf.writeInt(pkt.e);
+                buf.writeDouble(pkt.spd);
+                buf.writeInt(pkt.time);
+            },
+            buf -> new UpdateTimeSlowPacket(buf.readInt(), buf.readDouble(), buf.readInt())
+    );
 
-    public UpdateTimeSlowPacket(int ent, double c, int ticks) {
-        e = ent;
-        spd = c;
-        time = ticks;
+    @Override
+    public @NotNull Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
-    public static class UpdateClientEncoder implements BiConsumer<UpdateTimeSlowPacket, FriendlyByteBuf> {
-
-        @Override
-        public void accept(UpdateTimeSlowPacket updateClientResourcePacket, FriendlyByteBuf packetBuffer) {
-            packetBuffer.writeInt(updateClientResourcePacket.e);
-            packetBuffer.writeDouble(updateClientResourcePacket.spd);
-            packetBuffer.writeInt(updateClientResourcePacket.time);
-        }
-    }
-
-    public static class UpdateClientDecoder implements Function<FriendlyByteBuf, UpdateTimeSlowPacket> {
-
-        @Override
-        public UpdateTimeSlowPacket apply(FriendlyByteBuf packetBuffer) {
-            return new UpdateTimeSlowPacket(packetBuffer.readInt(), packetBuffer.readDouble(), packetBuffer.readInt());
-        }
-    }
-
-    public static class UpdateClientHandler implements BiConsumer<UpdateTimeSlowPacket, Supplier<NetworkEvent.Context>> {
-
-        @Override
-        public void accept(UpdateTimeSlowPacket pkt, Supplier<NetworkEvent.Context> contextSupplier) {
-            contextSupplier.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
-                ClientLevel world = Minecraft.getInstance().level;
-                if (world != null) {
-                    Entity entity = world.getEntity(pkt.e);
-                    if (entity != null) {
-                        TimeSlowData.getCap(entity).alterSpeed(pkt.time, pkt.spd);
-                    }
+    public static void handle(UpdateTimeSlowPacket pkt, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            ClientLevel world = Minecraft.getInstance().level;
+            if (world != null) {
+                Entity entity = world.getEntity(pkt.e);
+                if (entity != null) {
+                    TimeSlowData.getCap(entity).alterSpeed(pkt.time, pkt.spd);
                 }
-            }));
-            contextSupplier.get().setPacketHandled(true);
-        }
+            }
+        });
     }
 }

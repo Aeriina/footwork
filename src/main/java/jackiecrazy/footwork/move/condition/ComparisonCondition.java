@@ -2,8 +2,10 @@ package jackiecrazy.footwork.move.condition;
 
 import jackiecrazy.footwork.move.argument.Argument;
 import jackiecrazy.footwork.move.utils.ArgumentContext;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 
 public abstract class ComparisonCondition extends Condition {
     public enum COMPARISON {
@@ -69,9 +71,11 @@ public abstract class ComparisonCondition extends Condition {
         @Override
         public Boolean resolve(ArgumentContext argumentContext) {
             ItemStack stackr = stack.resolve(argumentContext), comparer = compare.resolve(argumentContext);
+            CustomData compareData = comparer.get(DataComponents.CUSTOM_DATA);
+            CustomData stackData = stackr.get(DataComponents.CUSTOM_DATA);
             return stackr.getItem().equals(comparer.getItem())
                     && (!compare_count || compare(count_comparison, stackr.getCount(), comparer.getCount()))
-                    && (!compare_NBT || (!comparer.hasTag() || comparer.getTag().equals(stackr.getTag())));
+                    && (!compare_NBT || (compareData == null || compareData.equals(stackData)));
         }
     }
 }

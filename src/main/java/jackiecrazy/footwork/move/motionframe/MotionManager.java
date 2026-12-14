@@ -1,43 +1,47 @@
 package jackiecrazy.footwork.move.motionframe;
 
 import jackiecrazy.footwork.utils.EasingFunctionEnum;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.syncher.EntityDataSerializer;
+import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public abstract class MotionManager {
-    public static EntityDataSerializer<MotionManager> SERIALIZER = new EntityDataSerializer<>() {
-
-        @Override
-        public void write(FriendlyByteBuf buf, MotionManager mm) {
-            //write 20 frames in total, spread out over the duration. If duration<20, write as many as needed
-            buf.writeVector3f(mm.angular_velocity);
-            buf.writeInt(mm.getDuration());
-            final int increments = Math.max(1, mm.getDuration() / 20);
-            int numOfFrames = mm.getDuration() / (increments + 1);
-            buf.writeInt(numOfFrames);
-            for (int x = 0; x < numOfFrames; x += increments) {
-                MotionFrame.SERIALIZER.write(buf, mm.getNextPoint(x));
+    public static final StreamCodec<RegistryFriendlyByteBuf, MotionManager> STREAM_CODEC = StreamCodec.of(
+            (buf, mm) -> {
+                buf.writeVector3f(mm.angular_velocity);
+                buf.writeInt(mm.getDuration());
+                final int increments = Math.max(1, mm.getDuration() / 20);
+                int numOfFrames = mm.getDuration() / (increments + 1);
+                buf.writeInt(numOfFrames);
+                for (int x = 0; x < numOfFrames; x += increments) {
+                    MotionFrame.STREAM_CODEC.encode(buf, mm.getNextPoint(x));
+                }
+            },
+            buf -> {
+                Vector3f ang = buf.readVector3f();
+                int dur = buf.readInt();
+                List<MotionFrame> mf = new ArrayList<>();
+                int max = buf.readInt();
+                for (int x = 0; x < max; x++) {
+                    mf.add(MotionFrame.STREAM_CODEC.decode(buf));
+                }
+                return new MotionManagers.DefinitionMM(new MotionGroup(mf, EasingFunctionEnum.LINEAR, dur)).setAngularVelocity(ang);
             }
+    );
+
+    public static final EntityDataSerializer<MotionManager> SERIALIZER = new EntityDataSerializer<>() {
+        @Override
+        public @NotNull StreamCodec<? super RegistryFriendlyByteBuf, MotionManager> codec() {
+            return STREAM_CODEC;
         }
 
         @Override
-        public MotionManager read(FriendlyByteBuf buf) {
-            Vector3f ang=buf.readVector3f();
-            int dur = buf.readInt();
-            List<MotionFrame> mf = new ArrayList<>();
-            int max = buf.readInt();
-            for (int x = 0; x < max; x++) {
-                mf.add(MotionFrame.SERIALIZER.read(buf));
-            }
-            return new MotionManagers.DefinitionMM(new MotionGroup(mf, EasingFunctionEnum.LINEAR, dur)).setAngularVelocity(ang);
-        }
-
-        @Override
-        public MotionManager copy(MotionManager mm) {
+        public @NotNull MotionManager copy(@NotNull MotionManager mm) {
             return new MotionManagers.FixedMM(new MotionFrame(mm.getStartFrame().direction(), mm.getStartFrame().offset(), mm.getStartFrame().renderOrientation()), mm.getDuration()).setAngularVelocity(mm.angular_velocity);
         }
     };

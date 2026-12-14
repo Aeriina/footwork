@@ -11,7 +11,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.MinecraftForge;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -45,9 +47,9 @@ public abstract class MixinAttackSpeed extends Entity {
             strength *= cds.getKnockbackPercentage();
             if (cds.getKnockbackVector() != null) {
                 DamageKnockbackEvent mke = new DamageKnockbackEvent(livingEntity, tempDS, strength, cds.getKnockbackVector());
-                MinecraftForge.EVENT_BUS.post(mke);
+                NeoForge.EVENT_BUS.post(mke);
                 strength = mke.getStrength();
-                net.minecraftforge.event.entity.living.LivingKnockBackEvent event = net.minecraftforge.common.ForgeHooks.onLivingKnockBack(livingEntity, (float) strength, ratioX, ratioZ);
+                LivingKnockBackEvent event = CommonHooks.onLivingKnockBack(livingEntity, (float) strength, ratioX, ratioZ);
                 if (mke.isCanceled() || event.isCanceled()) {
                     tempDS = null;
                     return;

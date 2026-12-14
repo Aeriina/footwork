@@ -8,7 +8,9 @@ import jackiecrazy.footwork.move.motionframe.MotionManager;
 import jackiecrazy.footwork.move.motionframe.MotionManagers;
 import jackiecrazy.footwork.move.motionframe.render.RenderItemGroup;
 import jackiecrazy.footwork.utils.ActionJsonAdapters;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
@@ -46,22 +48,18 @@ public class AnimationTesterItem extends Item {
     }
 
     @Override
-    public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
+    public boolean onEntitySwing(ItemStack stack, LivingEntity entity, InteractionHand hand) {
         entity.level().getEntities(entity, entity.getBoundingBox().inflate(32), a -> a instanceof DummyFlyingWeaponEntity)
                 .forEach(a -> a.remove(Entity.RemovalReason.KILLED));
-        return super.onEntitySwing(stack, entity);
+        return super.onEntitySwing(stack, entity, hand);
     }
 
     private void spawnFlyingWeapon(Level level, Player player, ItemStack stack) {
-        // Your existing entity spawning logic here
-        // Pull RenderGroup + Motion data from stack.getOrCreateTag()
-        // Example stub:
-        CompoundTag tag = stack.getOrCreateTag();
-        // ...
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         DummyFlyingWeaponEntity entity = new DummyFlyingWeaponEntity(FootworkEntities.WEAPON.get(), level);
-        if(tag.contains("stack"))
-            entity.setHeldItem(ItemStack.of(tag.getCompound("stack")));
-        entity.setCosmeticItem(RenderItemGroup.fromTag(tag.getCompound(NBT_RENDER_GROUP)));
+        if (tag.contains("stack"))
+            entity.setHeldItem(ItemStack.parseOptional(level.registryAccess(), tag.getCompound("stack")));
+        entity.setCosmeticItem(RenderItemGroup.fromTag(tag.getCompound(NBT_RENDER_GROUP), level.registryAccess()));
         entity.setPosRaw(player.getX(), player.getY(), player.getZ());
         entity.setOwner(player);
         String stuff = tag.getString(NBT_MOTION_DATA);

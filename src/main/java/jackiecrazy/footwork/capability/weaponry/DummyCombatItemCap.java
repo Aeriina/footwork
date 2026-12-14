@@ -7,8 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.core.Direction;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.neoforge.common.util.TriState;
 
 import javax.annotation.Nullable;
 
@@ -31,8 +30,8 @@ public class DummyCombatItemCap implements ICombatItemCapability {
     }
 
     @Override
-    public Event.Result critCheck(LivingEntity attacker, LivingEntity target, ItemStack item, double crit, boolean vanCrit) {
-        return Event.Result.DEFAULT;
+    public TriState critCheck(LivingEntity attacker, LivingEntity target, ItemStack item, double crit, boolean vanCrit) {
+        return TriState.DEFAULT;
     }
 
     @Override

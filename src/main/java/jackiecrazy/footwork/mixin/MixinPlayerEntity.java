@@ -20,8 +20,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.entity.player.CriticalHitEvent;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -47,26 +48,23 @@ public abstract class MixinPlayerEntity extends LivingEntity {
 //        CombatData.getCap(this).setCachedCooldown(f2);
 //    } //Mohist why
 
-    @Inject(method = "attack", locals = LocalCapture.CAPTURE_FAILSOFT,
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"))
-    private void store(Entity p_36347_,
-                       CallbackInfo ci,
-                       float f,
-                       float f1,
-                       float f2,
-                       boolean flag,
-                       boolean flag1,
-                       float i,
-                       boolean flag2,
-                       CriticalHitEvent hitResult,
-                       boolean flag3,
-                       double d0,
-                       float f4,
-                       boolean flag4,
-                       int j) {
-        tempCrit = flag2;
-        tempCdmg = hitResult == null ? 1 : hitResult.getDamageModifier();
-        hitting=p_36347_;
+    @Inject(method = "attack", at = @At("HEAD"))
+    private void storeTarget(Entity target, CallbackInfo ci) {
+        hitting = target;
+        tempCrit = false;
+        tempCdmg = 1.0F;
+    }
+
+    @Redirect(method = "attack",
+            at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/common/CommonHooks;fireCriticalHit(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/Entity;ZF)Lnet/neoforged/neoforge/event/entity/player/CriticalHitEvent;"))
+    private CriticalHitEvent captureCrit(Player player, Entity target, boolean isVanillaCritical, float damageMultiplier) {
+        CriticalHitEvent hitResult = CommonHooks.fireCriticalHit(player, target, isVanillaCritical, damageMultiplier);
+        tempCrit = hitResult != null && hitResult.isCriticalHit();
+        tempCdmg = hitResult == null ? 1 : hitResult.getDamageMultiplier();
+        if (ds instanceof CombatDamageSource cds) {
+            cds.setCrit(tempCrit).setCritDamage(tempCdmg);
+        }
+        return hitResult;
     }
 
     @Redirect(method = "attack",
@@ -83,7 +81,7 @@ public abstract class MixinPlayerEntity extends LivingEntity {
         if(ds instanceof CombatDamageSource cds)
             cds.setCrit(tempCrit).setCritDamage(tempCdmg);//everyone needs these tags
         MeleeDamageSourceEvent event= new MeleeDamageSourceEvent(player, hitting, ds);
-        MinecraftForge.EVENT_BUS.post(event);
+        NeoForge.EVENT_BUS.post(event);
         DamageSource ret = event.getDamageSource();
         if(ret==null) {
             Footwork.LOGGER.fatal("damage source is null! Aborting all custom changes!");
@@ -128,7 +126,7 @@ public abstract class MixinPlayerEntity extends LivingEntity {
             at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/world/entity/LivingEntity;knockback(DDD)V"))
     private void mark(LivingEntity livingEntity, double strength, double ratioX, double ratioZ) {
         MeleeKnockbackEvent event = new MeleeKnockbackEvent(this, ds, livingEntity, strength, ratioX, ratioZ);
-        MinecraftForge.EVENT_BUS.post(event);
+        NeoForge.EVENT_BUS.post(event);
         //fixme this overwrites the resolution from mixinAttackSpeed
         if(ds instanceof CombatDamageSource cds && cds.getKnockbackVector()!=null){
             strength = event.getStrength();
@@ -153,7 +151,7 @@ public abstract class MixinPlayerEntity extends LivingEntity {
     private void kb(Entity e, CallbackInfo ci) {
         if (!GeneralUtils.kbHandled && e instanceof LivingEntity livingEntity) {
             MeleeKnockbackEvent mke = new MeleeKnockbackEvent(this, ds, livingEntity, 0.4, (double) Mth.sin(this.getYRot() * ((float) Math.PI / 180F)), (double) (-Mth.cos(this.getYRot() * ((float) Math.PI / 180F))));
-            MinecraftForge.EVENT_BUS.post(mke);
+            NeoForge.EVENT_BUS.post(mke);
 
         }
     }

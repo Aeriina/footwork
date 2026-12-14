@@ -11,6 +11,11 @@ import jackiecrazy.footwork.capability.resources.CombatData;
 import jackiecrazy.footwork.mixin.AttributeInstanceAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -36,8 +41,8 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -61,25 +66,19 @@ public class GeneralUtils {
     }
 
     @Nullable
-    public static EntityType getEntityTypeFromResourceLocation(ResourceLocation rl) {
-        if (ForgeRegistries.ENTITY_TYPES.containsKey(rl)) return ForgeRegistries.ENTITY_TYPES.getValue(rl);
+    public static EntityType<?> getEntityTypeFromResourceLocation(ResourceLocation rl) {
+        if (BuiltInRegistries.ENTITY_TYPE.containsKey(rl)) return BuiltInRegistries.ENTITY_TYPE.get(rl);
         return null;
     }
 
     @Nullable
-    public static ResourceLocation getResourceLocationFromEntityType(EntityType et) {
-        if (ForgeRegistries.ENTITY_TYPES.containsValue(et)) return ForgeRegistries.ENTITY_TYPES.getKey(et);
-        return null;
+    public static ResourceLocation getResourceLocationFromEntityType(EntityType<?> et) {
+        return BuiltInRegistries.ENTITY_TYPE.getKey(et);
     }
 
     @Nullable
     public static ResourceLocation getResourceLocationFromEntity(Entity et) {
-        final EntityType<?> type = et.getType();
-        if (ForgeRegistries.ENTITY_TYPES.containsValue(type)) {
-            final ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(type);
-            return key;
-        }
-        return null;
+        return BuiltInRegistries.ENTITY_TYPE.getKey(et.getType());
     }
 
     @Nonnull
@@ -114,7 +113,7 @@ public class GeneralUtils {
         if (entity != null) return new EntityHitResult(entity);
         look = attacker.getLookAngle().scale(range);
         end = start.add(look);
-        HitResult rtr = world.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+        HitResult rtr = world.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
         if (rtr != null) {
             return rtr;
         }
@@ -160,7 +159,7 @@ public class GeneralUtils {
             }
             if (entity != null) return new EntityHitResult(entity);
         }
-        HitResult rtr = world.clip(new ClipContext(start, end, block, fluid, null));
+        HitResult rtr = world.clip(new ClipContext(start, end, block, fluid, CollisionContext.empty()));
         if (rtr != null) {
             return rtr;
         }
@@ -937,55 +936,63 @@ public class GeneralUtils {
         else if (elb instanceof Creeper) ret = new ItemStack(Items.CREEPER_HEAD);
         else if (elb instanceof EnderDragon) ret = new ItemStack(Items.DRAGON_HEAD);
         else if (elb instanceof Piglin) ret = new ItemStack(Items.PIGLIN_HEAD);
-        else if (elb instanceof Player) {
-            Player p = (Player) elb;
+        else if (elb instanceof Player p) {
             ret = new ItemStack(Items.PLAYER_HEAD);
-            ret.setTag(new CompoundTag());
-            ret.getTag().putString("SkullOwner", p.getName().getString());
+            ret.set(DataComponents.PROFILE, new ResolvableProfile(p.getGameProfile()));
         }
         return ret;
     }
 
-    public static double getAttributeValueHandSensitive(LivingEntity e, Attribute a, InteractionHand h) {
+    public static double getAttributeValueHandSensitive(LivingEntity e, Holder<Attribute> a, InteractionHand h) {
         if (h == InteractionHand.MAIN_HAND) return getAttributeValueSafe(e, a);
         final AttributeInstance instance = e.getAttribute(a);
-        if (instance == null) return a.getDefaultValue();
-        int hash = (int) (e.hashCode() * instance.getValue()*180 * e.getItemInHand(h).hashCode());//lol
+        if (instance == null) return a.value().getDefaultValue();
+        int hash = (int) (e.hashCode() * instance.getValue() * 180 * e.getItemInHand(h).hashCode());
         Double lookup = cache.getIfPresent(hash);
         if (lookup != null) return lookup;
-        Collection<AttributeModifier> ignore = e.getMainHandItem().getAttributeModifiers(EquipmentSlot.MAINHAND).get(a);
+        List<AttributeModifier> ignore = new ArrayList<>();
+        e.getMainHandItem().forEachModifier(EquipmentSlot.MAINHAND, (attr, mod) -> {
+            if (attr.equals(a)) ignore.add(mod);
+        });
         double d0 = instance.getBaseValue();
 
-        for (AttributeModifier attributemodifier : ((AttributeInstanceAccessor) instance).callGetModifiersOrEmpty(AttributeModifier.Operation.ADDITION)) {
-            if (ignore.stream().noneMatch(b -> attributemodifier.getId() == b.getId()))
-                d0 += attributemodifier.getAmount();
+        for (AttributeModifier attributemodifier : ((AttributeInstanceAccessor) instance).callGetModifiersOrEmpty(AttributeModifier.Operation.ADD_VALUE)) {
+            if (ignore.stream().noneMatch(b -> attributemodifier.id().equals(b.id())))
+                d0 += attributemodifier.amount();
         }
 
         double d1 = d0;
 
-        for (AttributeModifier attributemodifier : ((AttributeInstanceAccessor) instance).callGetModifiersOrEmpty(AttributeModifier.Operation.MULTIPLY_BASE)) {
-            if (ignore.stream().noneMatch(b -> attributemodifier.getId() == b.getId()))
-                d1 += d0 * attributemodifier.getAmount();
+        for (AttributeModifier attributemodifier : ((AttributeInstanceAccessor) instance).callGetModifiersOrEmpty(AttributeModifier.Operation.ADD_MULTIPLIED_BASE)) {
+            if (ignore.stream().noneMatch(b -> attributemodifier.id().equals(b.id())))
+                d1 += d0 * attributemodifier.amount();
         }
 
-        for (AttributeModifier attributemodifier : ((AttributeInstanceAccessor) instance).callGetModifiersOrEmpty(AttributeModifier.Operation.MULTIPLY_TOTAL)) {
-            if (ignore.stream().noneMatch(b -> attributemodifier.getId() == b.getId()))
-                d1 *= 1.0D + attributemodifier.getAmount();
+        for (AttributeModifier attributemodifier : ((AttributeInstanceAccessor) instance).callGetModifiersOrEmpty(AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)) {
+            if (ignore.stream().noneMatch(b -> attributemodifier.id().equals(b.id())))
+                d1 *= 1.0D + attributemodifier.amount();
         }
 
-        double sanity = a.sanitizeValue(d1);
+        double sanity = a.value().sanitizeValue(d1);
         cache.put(hash, sanity);
         return sanity;
     }
 
-    public static double getAttributeValueSafe(LivingEntity e, Attribute a) {
+    public static double getAttributeValueHandSensitive(LivingEntity e, Attribute a, InteractionHand h) {
+        return getAttributeValueHandSensitive(e, BuiltInRegistries.ATTRIBUTE.wrapAsHolder(a), h);
+    }
+
+    public static double getAttributeValueSafe(LivingEntity e, Holder<Attribute> a) {
         if (e.getAttribute(a) != null) return e.getAttributeValue(a);
-        return a.getDefaultValue();
+        return a.value().getDefaultValue();
+    }
+
+    public static double getAttributeValueSafe(LivingEntity e, Attribute a) {
+        return getAttributeValueSafe(e, BuiltInRegistries.ATTRIBUTE.wrapAsHolder(a));
     }
 
     public static boolean isKitMain(ItemStack is) {
-        //if (is.getItem() == Items.IRON_AXE) return true;
-        return is.getTag() != null && is.getTag().getBoolean("kit");
+        return is.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean("kit");
     }
 
     public static float clampAndInvert(float from) {

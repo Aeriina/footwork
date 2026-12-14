@@ -2,47 +2,50 @@ package jackiecrazy.footwork.move.condition;
 
 import jackiecrazy.footwork.Footwork;
 import jackiecrazy.footwork.move.argument.ArgumentType;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.IForgeRegistry;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.function.Supplier;
 
 public class ConditionRegistry {
-    public static ResourceLocation REGISTRY_NAME = new ResourceLocation(Footwork.MODID, "conditions");
-    public static Supplier<IForgeRegistry<ArgumentType<Boolean>>> SUPPLIER;
-    public static DeferredRegister<ArgumentType<Boolean>> CONDITIONS = DeferredRegister.create(REGISTRY_NAME, Footwork.MODID);
+    public static final ResourceLocation REGISTRY_NAME = ResourceLocation.fromNamespaceAndPath(Footwork.MODID, "conditions");
+    public static final ResourceKey<Registry<ArgumentType<Boolean>>> REGISTRY_KEY = ResourceKey.createRegistryKey(REGISTRY_NAME);
+    public static final DeferredRegister<ArgumentType<Boolean>> CONDITIONS = DeferredRegister.create(REGISTRY_KEY, Footwork.MODID);
+    public static final Registry<ArgumentType<Boolean>> REGISTRY = CONDITIONS.makeRegistry(builder -> {});
+    public static Supplier<Registry<ArgumentType<Boolean>>> SUPPLIER = () -> REGISTRY;
 
     //logical//
-    public static final RegistryObject<SingletonConditionType> TRUE = CONDITIONS.register("true", () -> new SingletonConditionType(TrueCondition.class, TrueCondition.INSTANCE));
-    public static final RegistryObject<SingletonConditionType> FALSE = CONDITIONS.register("false", () -> new SingletonConditionType(FalseCondition.class, FalseCondition.INSTANCE));
-    public static final RegistryObject<ConditionType> AND = CONDITIONS.register("and", () -> new ConditionType(AndCondition.class));
-    public static final RegistryObject<ConditionType> OR = CONDITIONS.register("or", () -> new ConditionType(OrCondition.class));
-    public static final RegistryObject<ConditionType> NOT = CONDITIONS.register("not", () -> new ConditionType(NotCondition.class));
-    public static final RegistryObject<ConditionType> COMPARISON = CONDITIONS.register("compare_number", () -> new ConditionType(ComparisonCondition.Number.class));
-    public static final RegistryObject<ConditionType> EXISTS = CONDITIONS.register("exists", () -> new ConditionType(ExistsCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, SingletonConditionType> TRUE = CONDITIONS.register("true", () -> new SingletonConditionType(TrueCondition.class, TrueCondition.INSTANCE));
+    public static final DeferredHolder<ArgumentType<Boolean>, SingletonConditionType> FALSE = CONDITIONS.register("false", () -> new SingletonConditionType(FalseCondition.class, FalseCondition.INSTANCE));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> AND = CONDITIONS.register("and", () -> new ConditionType(AndCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> OR = CONDITIONS.register("or", () -> new ConditionType(OrCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> NOT = CONDITIONS.register("not", () -> new ConditionType(NotCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> COMPARISON = CONDITIONS.register("compare_number", () -> new ConditionType(ComparisonCondition.Number.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> EXISTS = CONDITIONS.register("exists", () -> new ConditionType(ExistsCondition.class));
 
     //entity//
-    public static final RegistryObject<ConditionType> TIME_WINDOW = CONDITIONS.register("time_window", () -> new ConditionType(TimeWindowCondition.class));
-    public static final RegistryObject<ConditionType> IS_TARGET = CONDITIONS.register("is_target", () -> new ConditionType(IsTargetCondition.class));
-    public static final RegistryObject<ConditionType> ON_GROUND = CONDITIONS.register("on_ground", () -> new ConditionType(OnGroundCondition.class));
-    public static final RegistryObject<ConditionType> CAN_SEE = CONDITIONS.register("can_see", () -> new ConditionType(CanSeeCondition.class));
-    public static final RegistryObject<ConditionType> IS_ALIVE = CONDITIONS.register("is_alive", () -> new ConditionType(IsAliveCondition.class));
-    public static final RegistryObject<ConditionType> IS_HOSTILE = CONDITIONS.register("hostile_to", () -> new ConditionType(IsEnemyCondition.class));
-    public static final RegistryObject<ConditionType> IS_ALLY = CONDITIONS.register("allied_to", () -> new ConditionType(IsAllyCondition.class));
-    public static final RegistryObject<ConditionType> HAS_EFFECT = CONDITIONS.register("has_effect", () -> new ConditionType(HasEffectCondition.class));
-    public static final RegistryObject<ConditionType> IS_NAMED = CONDITIONS.register("is_named", () -> new ConditionType(IsNamedCondition.class));
-    public static final RegistryObject<ConditionType> MOB_IN_TAG = CONDITIONS.register("mob_in_tag", () -> new ConditionType(IsTaggedWithCondition.Mob.class));
-    public static final RegistryObject<ConditionType> CONSUME_RESOURCE = CONDITIONS.register("consume_resource", () -> new ConditionType(ConsumeResourceCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> TIME_WINDOW = CONDITIONS.register("time_window", () -> new ConditionType(TimeWindowCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> IS_TARGET = CONDITIONS.register("is_target", () -> new ConditionType(IsTargetCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> ON_GROUND = CONDITIONS.register("on_ground", () -> new ConditionType(OnGroundCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> CAN_SEE = CONDITIONS.register("can_see", () -> new ConditionType(CanSeeCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> IS_ALIVE = CONDITIONS.register("is_alive", () -> new ConditionType(IsAliveCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> IS_HOSTILE = CONDITIONS.register("hostile_to", () -> new ConditionType(IsEnemyCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> IS_ALLY = CONDITIONS.register("allied_to", () -> new ConditionType(IsAllyCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> HAS_EFFECT = CONDITIONS.register("has_effect", () -> new ConditionType(HasEffectCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> IS_NAMED = CONDITIONS.register("is_named", () -> new ConditionType(IsNamedCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> MOB_IN_TAG = CONDITIONS.register("mob_in_tag", () -> new ConditionType(IsTaggedWithCondition.Mob.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> CONSUME_RESOURCE = CONDITIONS.register("consume_resource", () -> new ConditionType(ConsumeResourceCondition.class));
 
     //misc//
-    public static final RegistryObject<ConditionType> STACK_EQUALS = CONDITIONS.register("compare_itemstack", () -> new ConditionType(ComparisonCondition.Stack.class));
-    public static final RegistryObject<ConditionType> RESOURCE_EQUALS = CONDITIONS.register("compare_resource_location", () -> new ConditionType(ComparisonCondition.ResourceLoc.class));
-    public static final RegistryObject<ConditionType> DAMAGE_IN_TAG = CONDITIONS.register("damage_in_tag", () -> new ConditionType(IsTaggedWithCondition.Damage.class));
-    public static final RegistryObject<ConditionType> ITEMSTACK_IN_TAG = CONDITIONS.register("item_in_tag", () -> new ConditionType(IsTaggedWithCondition.Stack.class));
-    public static final RegistryObject<ConditionType> BLOCK_IN_TAG = CONDITIONS.register("block_in_tag", () -> new ConditionType(IsTaggedWithCondition.Bloc.class));
-    public static final RegistryObject<ConditionType> BLOCK_IN_RANGE = CONDITIONS.register("block_in_range", () -> new ConditionType(BlockInRangeCondition.class));
-    public static final RegistryObject<ConditionType> ENTITY_IN_RANGE = CONDITIONS.register("entity_in_range", () -> new ConditionType(EntityInRangeCondition.class));
-    public static final RegistryObject<ConditionType> RANDOM = CONDITIONS.register("random", () -> new ConditionType(RNGCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> STACK_EQUALS = CONDITIONS.register("compare_itemstack", () -> new ConditionType(ComparisonCondition.Stack.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> RESOURCE_EQUALS = CONDITIONS.register("compare_resource_location", () -> new ConditionType(ComparisonCondition.ResourceLoc.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> DAMAGE_IN_TAG = CONDITIONS.register("damage_in_tag", () -> new ConditionType(IsTaggedWithCondition.Damage.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> ITEMSTACK_IN_TAG = CONDITIONS.register("item_in_tag", () -> new ConditionType(IsTaggedWithCondition.Stack.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> BLOCK_IN_TAG = CONDITIONS.register("block_in_tag", () -> new ConditionType(IsTaggedWithCondition.Bloc.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> BLOCK_IN_RANGE = CONDITIONS.register("block_in_range", () -> new ConditionType(BlockInRangeCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> ENTITY_IN_RANGE = CONDITIONS.register("entity_in_range", () -> new ConditionType(EntityInRangeCondition.class));
+    public static final DeferredHolder<ArgumentType<Boolean>, ConditionType> RANDOM = CONDITIONS.register("random", () -> new ConditionType(RNGCondition.class));
 }

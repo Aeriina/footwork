@@ -5,10 +5,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import jackiecrazy.footwork.Footwork;
 import jackiecrazy.footwork.move.motionframe.HitInfo;
-import jackiecrazy.footwork.networking.FootworkChannel;
 import jackiecrazy.footwork.networking.SyncItemDataPacket;
 import jackiecrazy.footwork.networking.SyncTagDataPacket;
 import jackiecrazy.footwork.utils.ActionJsonAdapters;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -20,9 +20,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.AddReloadListenerEvent;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -33,7 +32,7 @@ public class ItemPreTransforms extends SimpleJsonResourceReloadListener {
     public static RenderNode NONE = new RenderNode.BaseItemNode(Vec3.ZERO, Vec3.ZERO);
     public static HashMap<Item, RenderNode> combatList = new HashMap<>();
     public static HashMap<Item, RenderNode> clientItems = new HashMap<>();
-    private static final ResourceLocation air = new ResourceLocation("air");
+    private static final ResourceLocation air = ResourceLocation.withDefaultNamespace("air");
     private static HashMap<TagKey<Item>, RenderNode> archetypes = new HashMap<>();
     private static HashMap<TagKey<Item>, RenderNode> clientArchetypes = new HashMap<>();
 
@@ -47,10 +46,10 @@ public class ItemPreTransforms extends SimpleJsonResourceReloadListener {
 
     public static void sendItemData(ServerPlayer p) {
         //duplicated removed automatically
-        Set<String> paths = combatList.keySet().stream().map(a -> ForgeRegistries.ITEMS.getKey(a).getNamespace()).collect(Collectors.toSet());
+        Set<String> paths = combatList.keySet().stream().map(a -> BuiltInRegistries.ITEM.getKey(a).getNamespace()).collect(Collectors.toSet());
         for (String namespace : paths)
-            FootworkChannel.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), new SyncItemDataPacket(Maps.filterEntries(combatList, a -> ForgeRegistries.ITEMS.getKey(a.getKey()).getNamespace().equals(namespace))));
-        FootworkChannel.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), new SyncTagDataPacket(archetypes));
+            PacketDistributor.sendToPlayer(p, new SyncItemDataPacket(Maps.filterEntries(combatList, a -> BuiltInRegistries.ITEM.getKey(a.getKey()).getNamespace().equals(namespace))));
+        PacketDistributor.sendToPlayer(p, new SyncTagDataPacket(archetypes));
     }
 
     public static void clientWeaponOverride(Map<Item, RenderNode> server) {
@@ -77,15 +76,15 @@ public class ItemPreTransforms extends SimpleJsonResourceReloadListener {
                         if (!name.contains(":")) name = "footwork:" + name;
                         JsonObject obj = entry.getValue().getAsJsonObject();
                         RenderNode put = parseMeleeInfo(obj);
-                        archetypes.put(ItemTags.create(new ResourceLocation(name)), put);
+                        archetypes.put(ItemTags.create(ResourceLocation.parse(name)), put);
                     } catch (Exception x) {
                         Footwork.LOGGER.error("malformed json under " + name + "!");
                         x.printStackTrace();
                     }
                     return;
                 }
-                ResourceLocation i = new ResourceLocation(name);
-                Item item = ForgeRegistries.ITEMS.getValue(i);
+                ResourceLocation i = ResourceLocation.parse(name);
+                Item item = BuiltInRegistries.ITEM.get(i);
                 if (item == null || (!i.equals(air) && item == Items.AIR)) {
                     return;
                 }

@@ -32,7 +32,7 @@ public class ShadowHandsMixin {
     @Redirect(method = "renderHand", at=@At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource;getBuffer(Lnet/minecraft/client/renderer/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;"))
     private VertexConsumer slow(MultiBufferSource instance, RenderType renderType) {
         if(ItemEntityRenderer.TEMP_OVERRIDE!=null&&acp!=null){
-            return ItemEntityRenderer.TEMP_OVERRIDE.getBuffer(RenderType.entityTranslucentCull(acp.getSkinTextureLocation()));
+            return ItemEntityRenderer.TEMP_OVERRIDE.getBuffer(RenderType.entityTranslucentCull(acp.getSkin().texture()));
         }
         return instance.getBuffer(renderType);
     }

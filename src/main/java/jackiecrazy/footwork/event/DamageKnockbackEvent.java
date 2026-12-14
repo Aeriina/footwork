@@ -1,13 +1,17 @@
 package jackiecrazy.footwork.event;
 
+import net.neoforged.bus.api.ICancellableEvent;
+import net.neoforged.neoforge.common.util.TriState;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.bus.api.Event;
 
-@Event.HasResult
-public class DamageKnockbackEvent extends LivingEvent {
+public class DamageKnockbackEvent extends LivingEvent implements ICancellableEvent {
+    private TriState result = TriState.DEFAULT;
+    public TriState getResult() { return result; }
+    public void setResult(TriState result) { this.result = result; }
     protected final double originalStrength;
     protected final Vec3 originalDirection;
     protected DamageSource ds;

@@ -27,8 +27,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
@@ -41,7 +42,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 public abstract class FlyingItemEntity extends Entity implements OwnableEntity, ITetherAnchor, Targeting {
-    public static final EntityDataSerializer<STATE> STATESERIALIZER = EntityDataSerializer.simpleEnum(STATE.class);
+    public static final EntityDataSerializer<STATE> STATESERIALIZER = EntityDataSerializer.forValueType(NeoForgeStreamCodecs.enumCodec(STATE.class));
     public static final int MAX_TRAIL_LENGTH = 6;
     public static final int CLIENT_SMOOTHING_SUBTICKS = 1;
     public static final Color DEFAULT_TRAIL_COLOR = new Color(0.6f, 0.8f, 1.0f);
@@ -207,8 +208,8 @@ public abstract class FlyingItemEntity extends Entity implements OwnableEntity, 
         if (e instanceof Player) setOwnerUUID(e.getUUID());
         else entityData.set(MOB_OWNER, e.getId());
         owner = e;
-        if (e.getAttribute(ForgeMod.ENTITY_REACH.get()) != null)
-            setInteractionRange((float) e.getAttributeValue(ForgeMod.ENTITY_REACH.get()));
+        if (e.getAttribute(Attributes.ENTITY_INTERACTION_RANGE) != null)
+            setInteractionRange((float) e.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE));
     }
 
     public Entity getMotionTarget() {
@@ -292,29 +293,28 @@ public abstract class FlyingItemEntity extends Entity implements OwnableEntity, 
     }
 
     @Override
-    protected void defineSynchedData() {
-        this.entityData.define(ROLL, new Quaternionf(0, 0, 1, 0));
-        this.entityData.define(IS_INTANGIBLE, true);
-        this.entityData.define(OFFHAND_RENDER, false);
-        this.entityData.define(LAST_FRAME, new MotionFrame(Vec3.ZERO, Vec3.ZERO));
-        this.entityData.define(CURRENT_FRAME, new MotionFrame(Vec3.ZERO, Vec3.ZERO));
-        this.entityData.define(HELD, ItemStack.EMPTY);
-        this.entityData.define(COSMETIC, new RenderItemGroup(new RenderNode.ItemNode(ItemStack.EMPTY, Vec3.ZERO, Vec3.ZERO)));
-        this.entityData.define(DATA_OWNERUUID_ID, Optional.empty());
-        this.entityData.define(MOB_OWNER, 0);
-        this.entityData.define(TARGET_ID, 0);
-        this.entityData.define(TETHER_ID, 0);
-        this.entityData.define(UNIVERSAL_OFFSET, new Vector3f());
-        this.entityData.define(LOCK_POS, BOGUS);
-        this.entityData.define(LOCK_LOOK, BOGUS);
-        //this.entityData.define(SPIN, new Vector3f());
-        this.entityData.define(IDLE_POSE, new MotionManagers.FixedMM(new MotionFrame(new Vec3(0, -1, 0), Vec3.ZERO, new Vector4d(0, 0, 1, 0)), 5));
-        this.entityData.define(ATTACK_RANGE, 3f);
-        this.entityData.define(VISUAL_TAG, 11);//binary value 1011
-        this.entityData.define(IDLE_TICK, 10);
-        this.entityData.define(LAST_UPD, 0);
-        this.entityData.define(CURRENT_STATE, STATE.FOLLOW);
-        this.entityData.define(TRAIL_COLOR, DEFAULT_TRAIL_COLOR);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(ROLL, new Quaternionf(0, 0, 1, 0));
+        builder.define(IS_INTANGIBLE, true);
+        builder.define(OFFHAND_RENDER, false);
+        builder.define(LAST_FRAME, new MotionFrame(Vec3.ZERO, Vec3.ZERO));
+        builder.define(CURRENT_FRAME, new MotionFrame(Vec3.ZERO, Vec3.ZERO));
+        builder.define(HELD, ItemStack.EMPTY);
+        builder.define(COSMETIC, new RenderItemGroup(new RenderNode.ItemNode(ItemStack.EMPTY, Vec3.ZERO, Vec3.ZERO)));
+        builder.define(DATA_OWNERUUID_ID, Optional.empty());
+        builder.define(MOB_OWNER, 0);
+        builder.define(TARGET_ID, 0);
+        builder.define(TETHER_ID, 0);
+        builder.define(UNIVERSAL_OFFSET, new Vector3f());
+        builder.define(LOCK_POS, BOGUS);
+        builder.define(LOCK_LOOK, BOGUS);
+        builder.define(IDLE_POSE, new MotionManagers.FixedMM(new MotionFrame(new Vec3(0, -1, 0), Vec3.ZERO, new Vector4d(0, 0, 1, 0)), 5));
+        builder.define(ATTACK_RANGE, 3f);
+        builder.define(VISUAL_TAG, 11);//binary value 1011
+        builder.define(IDLE_TICK, 10);
+        builder.define(LAST_UPD, 0);
+        builder.define(CURRENT_STATE, STATE.FOLLOW);
+        builder.define(TRAIL_COLOR, DEFAULT_TRAIL_COLOR);
     }
 
     public int getRawVisualTag() {
@@ -821,13 +821,13 @@ public abstract class FlyingItemEntity extends Entity implements OwnableEntity, 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         if (tag.contains("Item")) {
-            setHeldItem(ItemStack.of(tag.getCompound("Item")));
+            setHeldItem(ItemStack.parseOptional(level().registryAccess(), tag.getCompound("Item")));
         }
         if (tag.contains("ownerUUID")) {
             setOwnerUUID(tag.getUUID("ownerUUID"));
             owner = getOwner();
         }
-        if (tag.contains("cosmetic")) setCosmeticItem(RenderItemGroup.fromTag(tag.getCompound("cosmetic")));
+        if (tag.contains("cosmetic")) setCosmeticItem(RenderItemGroup.fromTag(tag.getCompound("cosmetic"), level().registryAccess()));
         setState(STATE.values()[tag.getInt("state")]);
         entityData.set(VISUAL_TAG, tag.getInt("visuals"));
         setInteractionRange(tag.getFloat("range"));
@@ -835,12 +835,12 @@ public abstract class FlyingItemEntity extends Entity implements OwnableEntity, 
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
-        if (!getHeldItem().isEmpty()) tag.put("Item", getHeldItem().save(new CompoundTag()));
+        if (!getHeldItem().isEmpty()) tag.put("Item", getHeldItem().saveOptional(level().registryAccess()));
         if (getOwnerUUID() != null) tag.putUUID("ownerUUID", getOwnerUUID());
         tag.putInt("state", getState().ordinal());
         tag.putInt("visuals", getRawVisualTag());
         tag.putFloat("range", getInteractionRange());
-        if (getCosmeticItem() != null) tag.put("cosmetic", getCosmeticItem().toTag());
+        if (getCosmeticItem() != null) tag.put("cosmetic", getCosmeticItem().toTag(level().registryAccess()));
     }
 
     @Override

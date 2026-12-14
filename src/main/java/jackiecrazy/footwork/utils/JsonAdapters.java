@@ -15,6 +15,7 @@ import jackiecrazy.footwork.move.argument.stack.RawItemStackArgument;
 import jackiecrazy.footwork.move.motionframe.*;
 import jackiecrazy.footwork.move.motionframe.render.RenderNode;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -22,7 +23,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -479,10 +479,10 @@ public class JsonAdapters {
             if (json.isJsonPrimitive()) {
                 //the name of an item.
                 String name = json.getAsString();
-                if(ForgeRegistries.ITEMS.getValue(new ResourceLocation(name)) instanceof BlockItem bc){
+                if (BuiltInRegistries.ITEM.get(ResourceLocation.parse(name)) instanceof BlockItem bc) {
                     return new RenderNode.BlockNode(bc.getBlock().defaultBlockState(), rotation, translation);
                 }
-                ItemStack risa = new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation(name)));
+                ItemStack risa = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(name)));
                 return new RenderNode.ItemNode(risa, rotation, translation);
             }
             if (json.isJsonObject()) {
@@ -493,10 +493,10 @@ public class JsonAdapters {
                 if(!obj.has("stack"))
                     return new RenderNode.BaseItemNode(rotation, translation);
                 String name = obj.get("stack").getAsString();
-                if(ForgeRegistries.ITEMS.getValue(new ResourceLocation(name)) instanceof BlockItem bc){
+                if (BuiltInRegistries.ITEM.get(ResourceLocation.parse(name)) instanceof BlockItem bc) {
                     return new RenderNode.BlockNode(bc.getBlock().defaultBlockState(), rotation, translation);
                 }
-                ItemStack risa = new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation(name)));
+                ItemStack risa = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(name)));
                 return new RenderNode.ItemNode(risa, rotation, translation);
             }
             throw new JsonParseException("item render argument is unreadable: " + json);

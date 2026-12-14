@@ -18,9 +18,9 @@ public class FearGoal extends AvoidEntityGoal<LivingEntity> {
     }
 
     public boolean canUse() {
-        if (!mob.hasEffect(FootworkEffects.FEAR.get())) return false;
+        if (!mob.hasEffect(FootworkEffects.FEAR)) return false;
         this.toAvoid = mob.getKillCredit();
-        final Optional<IGoalHelper> goal = GoalCapabilityProvider.getCap(mob).resolve();
+        final Optional<IGoalHelper> goal = GoalCapabilityProvider.getCap(mob);
         goal.ifPresent(iGoalHelper -> toAvoid = iGoalHelper.getFearSource());
         if (this.toAvoid == null) {
             return false;

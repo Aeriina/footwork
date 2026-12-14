@@ -25,12 +25,7 @@ public class ParalysisScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(@NotNull GuiGraphics p_96557_) {
-        //nope!
-    }
-
-    @Override
-    public void renderDirtBackground(@NotNull GuiGraphics p_96559_) {
+    public void renderBackground(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         //nope!
     }
 

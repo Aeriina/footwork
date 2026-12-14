@@ -1,16 +1,18 @@
 package jackiecrazy.footwork.event;
 
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.bus.api.ICancellableEvent;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.eventbus.api.Cancelable;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.bus.api.Event;
 
-@Event.HasResult
-@Cancelable
 /**
  * default for... default, allow to bypass config hard cap
  */
-public class ConsumePostureEvent extends LivingEvent {
+public class ConsumePostureEvent extends LivingEvent implements ICancellableEvent {
+    private TriState result = TriState.DEFAULT;
+    public TriState getResult() { return result; }
+    public void setResult(TriState result) { this.result = result; }
     private final float original;
     private final LivingEntity attacker;
     private float amount;

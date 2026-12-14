@@ -1,9 +1,9 @@
 package jackiecrazy.footwork.event;
 
+import net.neoforged.neoforge.common.util.TriState;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
-import net.minecraftforge.eventbus.api.Event.HasResult;
 
 public class LuckEvent extends LivingEvent {
     private final float origChance;
@@ -16,8 +16,10 @@ public class LuckEvent extends LivingEvent {
     public float getOriginalChance() {
         return origChance;
     }
-    @HasResult
-    public static class Pre extends LuckEvent{
+        public static class Pre extends LuckEvent{
+    private TriState result = TriState.DEFAULT;
+    public TriState getResult() { return result; }
+    public void setResult(TriState result) { this.result = result; }
         private float chance;
 
         public Pre(LivingEntity entity, float chance) {

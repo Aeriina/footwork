@@ -1,7 +1,9 @@
 package jackiecrazy.footwork.move.motionframe;
 
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.syncher.EntityDataSerializer;
+import org.jetbrains.annotations.NotNull;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.entity.Entity;
@@ -11,24 +13,30 @@ import org.joml.*;
 import java.lang.Math;
 
 public class MotionFrame {
+    public static final StreamCodec<RegistryFriendlyByteBuf, MotionFrame> STREAM_CODEC = StreamCodec.of(
+            (buf, frame) -> {
+                buf.writeVector3f(frame.direction.toVector3f());
+                buf.writeVector3f(frame.offset.toVector3f());
+                buf.writeDouble(frame.renderRotation.x);
+                buf.writeDouble(frame.renderRotation.y);
+                buf.writeDouble(frame.renderRotation.z);
+                buf.writeDouble(frame.renderRotation.w);
+            },
+            buf -> new MotionFrame(
+                    new Vec3(buf.readVector3f()),
+                    new Vec3(buf.readVector3f()),
+                    new Quaternionf((float) buf.readDouble(), (float) buf.readDouble(), (float) buf.readDouble(), (float) buf.readDouble())
+            )
+    );
+
     public static final EntityDataSerializer<MotionFrame> SERIALIZER = new EntityDataSerializer<>() {
         @Override
-        public void write(FriendlyByteBuf buf, MotionFrame frame) {
-            buf.writeVector3f(frame.direction.toVector3f());
-            buf.writeVector3f(frame.offset.toVector3f());//fixme why do I not automatically orient?
-            buf.writeDouble(frame.renderRotation.x);
-            buf.writeDouble(frame.renderRotation.y);
-            buf.writeDouble(frame.renderRotation.z);
-            buf.writeDouble(frame.renderRotation.w);
+        public @NotNull StreamCodec<? super RegistryFriendlyByteBuf, MotionFrame> codec() {
+            return STREAM_CODEC;
         }
 
         @Override
-        public MotionFrame read(FriendlyByteBuf buf) {
-            return new MotionFrame(new Vec3(buf.readVector3f()), new Vec3(buf.readVector3f()), new Quaternionf(buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble()));
-        }
-
-        @Override
-        public MotionFrame copy(MotionFrame mf) {
+        public @NotNull MotionFrame copy(@NotNull MotionFrame mf) {
             return new MotionFrame(mf.direction.scale(1), mf.offset.scale(1), new Quaternionf(mf.renderRotation), mf.effects);
         }
     };

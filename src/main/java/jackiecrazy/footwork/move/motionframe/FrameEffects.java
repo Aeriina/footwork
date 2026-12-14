@@ -2,8 +2,10 @@ package jackiecrazy.footwork.move.motionframe;
 
 import jackiecrazy.footwork.entity.flyingweapon.FlyingWeaponEffect;
 import jackiecrazy.footwork.move.argument.misc.RenderItemArgument;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.syncher.EntityDataSerializer;
+import org.jetbrains.annotations.NotNull;
 import net.minecraft.world.phys.Vec3;
 
 import java.awt.*;
@@ -11,23 +13,24 @@ import java.util.List;
 
 //Not synced to the client!
 public class FrameEffects extends HitEffects {
-    public static EntityDataSerializer<Color> COLOR = new EntityDataSerializer<>(){
+    public static final StreamCodec<RegistryFriendlyByteBuf, Color> COLOR_STREAM_CODEC = StreamCodec.of(
+            (b, c) -> {
+                b.writeInt(c.getRed());
+                b.writeInt(c.getGreen());
+                b.writeInt(c.getBlue());
+                b.writeInt(c.getAlpha());
+            },
+            b -> new Color(b.readInt(), b.readInt(), b.readInt(), b.readInt())
+    );
 
+    public static final EntityDataSerializer<Color> COLOR = new EntityDataSerializer<>() {
         @Override
-        public void write(FriendlyByteBuf b, Color c) {
-            b.writeInt(c.getRed());
-            b.writeInt(c.getGreen());
-            b.writeInt(c.getBlue());
-            b.writeInt(c.getAlpha());
+        public @NotNull StreamCodec<? super RegistryFriendlyByteBuf, Color> codec() {
+            return COLOR_STREAM_CODEC;
         }
 
         @Override
-        public Color read(FriendlyByteBuf b) {
-            return new Color(b.readInt(), b.readInt(),b.readInt(), b.readInt());
-        }
-
-        @Override
-        public Color copy(Color c) {
+        public @NotNull Color copy(@NotNull Color c) {
             return new Color(c.getRed(), c.getGreen(), c.getBlue(), c.getAlpha());
         }
     };

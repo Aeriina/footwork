@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.minecraftforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -25,7 +25,7 @@ public class Macros extends SimpleJsonResourceReloadListener {
 
     public static JsonElement expandMacroWithParams(JsonObject call) {
 
-        ResourceLocation id = new ResourceLocation(call.get("execute_macro").getAsString());
+        ResourceLocation id = ResourceLocation.parse(call.get("execute_macro").getAsString());
         JsonObject templateDef = map.get(id);
 
         if (templateDef == null)

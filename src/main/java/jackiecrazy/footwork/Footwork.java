@@ -1,12 +1,9 @@
 package jackiecrazy.footwork;
 
 import jackiecrazy.footwork.api.FootworkAttributes;
-import jackiecrazy.footwork.capability.action.IAttachAction;
-import jackiecrazy.footwork.capability.goal.IGoalHelper;
-import jackiecrazy.footwork.capability.resources.ICombatCapability;
-import jackiecrazy.footwork.capability.stylish.IStyleCapability;
-import jackiecrazy.footwork.capability.timeslow.ITimeChange;
-import jackiecrazy.footwork.capability.weaponry.ICombatItemCapability;
+import jackiecrazy.footwork.capability.action.ActionData;
+import jackiecrazy.footwork.capability.goal.GoalCapabilityProvider;
+import jackiecrazy.footwork.capability.timeslow.TimeSlowData;
 import jackiecrazy.footwork.client.particle.FootworkParticles;
 import jackiecrazy.footwork.client.render.ItemEntityRenderer;
 import jackiecrazy.footwork.client.render.NothingRender;
@@ -23,97 +20,87 @@ import jackiecrazy.footwork.move.action.ActionRegistry;
 import jackiecrazy.footwork.move.argument.ArgumentRegistry;
 import jackiecrazy.footwork.move.condition.ConditionRegistry;
 import jackiecrazy.footwork.move.filter.FilterRegistry;
-import jackiecrazy.footwork.move.motionframe.*;
+import jackiecrazy.footwork.move.motionframe.FrameEffects;
+import jackiecrazy.footwork.move.motionframe.MotionFrame;
+import jackiecrazy.footwork.move.motionframe.MotionManager;
 import jackiecrazy.footwork.move.motionframe.render.ItemPreTransforms;
 import jackiecrazy.footwork.move.motionframe.render.RenderItemGroup;
 import jackiecrazy.footwork.move.motionframe.render.RenderNode;
-import jackiecrazy.footwork.networking.*;
 import jackiecrazy.footwork.potion.FootworkEffects;
 import net.minecraft.client.renderer.entity.EntityRenderers;
-import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent;
-import net.minecraftforge.event.AddReloadListenerEvent;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.entity.EntityAttributeModificationEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.InterModProcessEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.registries.RegistryBuilder;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.event.lifecycle.InterModProcessEvent;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.File;
 import java.util.Random;
 
-// The value here should match an entry in the META-INF/mods.toml file
-@Mod("footwork")
+@Mod(Footwork.MODID)
 public class Footwork {
 
     public static final String MODID = "footwork";
     public static final Random rand = new Random();
-    // Directly reference a log4j logger.
     public static final Logger LOGGER = LogManager.getLogger();
     public static File configDirPath;
 
-    public Footwork() {
-        FMLJavaModLoadingContext.get().getModEventBus().addListener(this::setup);
-        FMLJavaModLoadingContext.get().getModEventBus().addListener(this::packets);
-        FMLJavaModLoadingContext.get().getModEventBus().addListener(this::attribute);
-        FMLJavaModLoadingContext.get().getModEventBus().addListener(this::onClientSetup);
-        FMLJavaModLoadingContext.get().getModEventBus().addListener(this::processIMC);
+    public static final DeferredRegister<EntityDataSerializer<?>> DATA_SERIALIZERS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.ENTITY_DATA_SERIALIZERS, MODID);
 
-        // Register ourselves for server and other game events we are interested in
-        MinecraftForge.EVENT_BUS.register(this);
-        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MODID);
+
+    static {
+        DATA_SERIALIZERS.register("motion_frame", () -> MotionFrame.SERIALIZER);
+        DATA_SERIALIZERS.register("motion_manager", () -> MotionManager.SERIALIZER);
+        DATA_SERIALIZERS.register("flying_item_state", () -> FlyingItemEntity.STATESERIALIZER);
+        DATA_SERIALIZERS.register("render_item_node", () -> RenderNode.ItemNode.SERIALIZER);
+        DATA_SERIALIZERS.register("render_item_group", () -> RenderItemGroup.SERIALIZER);
+        DATA_SERIALIZERS.register("frame_color", () -> FrameEffects.COLOR);
+    }
+
+    public Footwork(IEventBus bus, ModContainer modContainer) {
+        bus.addListener(this::attribute);
+        bus.addListener(this::onClientSetup);
+        bus.addListener(this::processIMC);
+
+        NeoForge.EVENT_BUS.register(this);
+        NeoForge.EVENT_BUS.addListener(this::commands);
+
         FootworkAttributes.ATTRIBUTES.register(bus);
         FootworkEffects.EFFECTS.register(bus);
         FootworkEntities.ENTITIES.register(bus);
         FootworkParticles.PARTICLES.register(bus);
         FootworkItems.ITEMS.register(bus);
-        MinecraftForge.EVENT_BUS.addListener(this::commands);
+        DATA_SERIALIZERS.register(bus);
 
-        ArgumentRegistry.SUPPLIER = ArgumentRegistry.ARGUMENTS.makeRegistry(RegistryBuilder::new);
+        ActionData.ATTACHMENT.getId();
+        GoalCapabilityProvider.ATTACHMENT.getId();
+        TimeSlowData.ATTACHMENT.getId();
+        ATTACHMENTS.register(bus);
+
         ArgumentRegistry.ARGUMENTS.register(bus);
-        ConditionRegistry.SUPPLIER = ConditionRegistry.CONDITIONS.makeRegistry(RegistryBuilder::new);
         ConditionRegistry.CONDITIONS.register(bus);
-        ActionRegistry.SUPPLIER = ActionRegistry.ACTIONS.makeRegistry(RegistryBuilder::new);
         ActionRegistry.ACTIONS.register(bus);
-        FilterRegistry.SUPPLIER = FilterRegistry.FILTERS.makeRegistry(RegistryBuilder::new);
         FilterRegistry.FILTERS.register(bus);
-    }
-
-    private void packets(FMLCommonSetupEvent e) {
-        int index = 0;
-        FootworkChannel.INSTANCE.registerMessage(index++, UpdateTimeSlowPacket.class, new UpdateTimeSlowPacket.UpdateClientEncoder(), new UpdateTimeSlowPacket.UpdateClientDecoder(), new UpdateTimeSlowPacket.UpdateClientHandler());
-        FootworkChannel.INSTANCE.registerMessage(index++, AnimationTesterSavePacket.class, AnimationTesterSavePacket::encode, AnimationTesterSavePacket::decode, AnimationTesterSavePacket::handle);
-        FootworkChannel.INSTANCE.registerMessage(index++, SyncItemDataPacket.class, SyncItemDataPacket::encode, SyncItemDataPacket::decode, SyncItemDataPacket::handle);
-        FootworkChannel.INSTANCE.registerMessage(index++, SyncTagDataPacket.class, SyncTagDataPacket::encode, SyncTagDataPacket::decode, SyncTagDataPacket::handle);
-        EntityDataSerializers.registerSerializer(MotionFrame.SERIALIZER);
-        EntityDataSerializers.registerSerializer(MotionManager.SERIALIZER);
-        EntityDataSerializers.registerSerializer(FlyingItemEntity.STATESERIALIZER);
-        EntityDataSerializers.registerSerializer(RenderNode.ItemNode.SERIALIZER);
-        EntityDataSerializers.registerSerializer(RenderItemGroup.SERIALIZER);
-        EntityDataSerializers.registerSerializer(FrameEffects.COLOR);
-    }
-
-    private void setup(final RegisterCapabilitiesEvent event) {
-        event.register(ICombatCapability.class);
-        event.register(IStyleCapability.class);
-        event.register(ICombatItemCapability.class);
-        event.register(IAttachAction.class);
-        event.register(ITimeChange.class);
-        event.register(IGoalHelper.class);
     }
 
     private void attribute(EntityAttributeModificationEvent e) {
@@ -121,11 +108,11 @@ public class Footwork {
             if (!e.has(type, Attributes.FOLLOW_RANGE)) e.add(type, Attributes.FOLLOW_RANGE, 32);
             if (!e.has(type, Attributes.ATTACK_SPEED)) e.add(type, Attributes.ATTACK_SPEED);
             if (!e.has(type, Attributes.LUCK)) e.add(type, Attributes.LUCK);
-            for (RegistryObject<Attribute> a : FootworkAttributes.ATTRIBUTES.getEntries())
-                e.add(type, a.get());
+            for (DeferredHolder<Attribute, ? extends Attribute> a : FootworkAttributes.ATTRIBUTES.getEntries()) {
+                e.add(type, a);
+            }
         }
     }
-
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public void onJsonListener(AddReloadListenerEvent event) {
@@ -137,14 +124,11 @@ public class Footwork {
     public void onClientSetup(FMLClientSetupEvent event) {
         EntityRenderers.register(FootworkEntities.DUMMY.get(), NothingRender::new);
         EntityRenderers.register(FootworkEntities.WEAPON.get(), ItemEntityRenderer::new);
-
     }
 
     private void processIMC(final InterModProcessEvent event) {
-        // some example code to receive and process InterModComms from other mods
         FootworkCompat.checkCompatStatus();
     }
-
 
     private void commands(final RegisterCommandsEvent event) {
         AttributizeCommand.register(event.getDispatcher());

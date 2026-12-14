@@ -27,6 +27,7 @@ import jackiecrazy.footwork.move.filter.SingletonFilterType;
 import jackiecrazy.footwork.move.motionframe.*;
 import jackiecrazy.footwork.move.motionframe.render.RenderNode;
 import net.minecraft.commands.arguments.CompoundTagArgument;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -34,7 +35,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
@@ -66,7 +66,7 @@ public class ActionJsonAdapters {
             // .registerTypeAdapter(EntityArgument.class, new ArgumentAdapter())
             .registerTypeAdapter(Condition.class, new ConditionAdapter())
             .registerTypeAdapter(Filter.class, new FilterAdapter())
-            .registerTypeAdapter(ResourceLocation.class, new ResourceLocation.Serializer())
+            .registerTypeAdapter(ResourceLocation.class, new ResourceLocationAdapter())
             .registerTypeAdapter(CompoundTag.class, new NBTAdapter())
             .registerTypeAdapter(Vec3.class, new JsonAdapters.Vec3TypeAdapter())
             .registerTypeAdapter(BlockState.class, JsonAdapters.BlockStateAdapter.INSTANCE)
@@ -150,9 +150,9 @@ public class ActionJsonAdapters {
         private Action parseAction(JsonElement json) {
             JsonObject sub = json.getAsJsonObject();
             if (sub.has("ID")) {
-                ResourceLocation rl = new ResourceLocation(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
+                ResourceLocation rl = ResourceLocation.parse(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
                 if (ActionRegistry.SUPPLIER.get().containsKey(rl)) {
-                    return ActionRegistry.SUPPLIER.get().getValue(rl).bake(sub);
+                    return ActionRegistry.SUPPLIER.get().get(rl).bake(sub);
                 }
                 throw new JsonParseException("invalid ID " + rl + " defined for action object: " + sub);
             }
@@ -171,8 +171,8 @@ public class ActionJsonAdapters {
                     //everything is awful
                     //fixme the very act of getting it as string will break vec3s
                     if(json.isJsonPrimitive()) {
-                        ResourceLocation rl = new ResourceLocation(enforceNamespace(json.getAsString(), Footwork.MODID));
-                        if (ArgumentRegistry.SUPPLIER.get().getValue(rl) instanceof SingletonArgumentType<?> sat) {
+                        ResourceLocation rl = ResourceLocation.parse(enforceNamespace(json.getAsString(), Footwork.MODID));
+                        if (ArgumentRegistry.SUPPLIER.get().get(rl) instanceof SingletonArgumentType<?> sat) {
                             return (Argument<T>) sat.bake(null);
                         }
                     }
@@ -193,10 +193,10 @@ public class ActionJsonAdapters {
                         if (!json.isJsonObject()) return (Argument<T>) RawVectorArgument.ZERO;
                     } else if (grabby == ItemStack.class) {
                         //try to see if it's a proper ID first. If not, assume it's an item.
-                        ResourceLocation id = new ResourceLocation(enforceNamespace(json.getAsString(), Footwork.MODID));
+                        ResourceLocation id = ResourceLocation.parse(enforceNamespace(json.getAsString(), Footwork.MODID));
                         if (ArgumentRegistry.SUPPLIER.get().containsKey(id)) {
                             try {
-                                return (Argument<T>) ArgumentRegistry.SUPPLIER.get().getValue(id).bake(new JsonObject());
+                                return (Argument<T>) ArgumentRegistry.SUPPLIER.get().get(id).bake(new JsonObject());
                             } catch (ClassCastException ignored) {
                             }
                         }
@@ -213,10 +213,10 @@ public class ActionJsonAdapters {
             }
             JsonObject sub = json.getAsJsonObject();
             if (sub.has("ID")) {
-                ResourceLocation rl = new ResourceLocation(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
+                ResourceLocation rl = ResourceLocation.parse(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
                 if (ArgumentRegistry.SUPPLIER.get().containsKey(rl)) {
                     try {
-                        return (Argument<T>) ArgumentRegistry.SUPPLIER.get().getValue(rl).bake(sub);
+                        return (Argument<T>) ArgumentRegistry.SUPPLIER.get().get(rl).bake(sub);
                     } catch (ClassCastException e) {
                         throw new JsonParseException("incorrect argument type: " + json, e);
                     }
@@ -235,10 +235,10 @@ public class ActionJsonAdapters {
             if (!json.isJsonObject()) return RawVectorArgument.ZERO;
             JsonObject sub = json.getAsJsonObject();
             if (sub.has("ID")) {
-                ResourceLocation rl = new ResourceLocation(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
+                ResourceLocation rl = ResourceLocation.parse(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
                 if (ArgumentRegistry.SUPPLIER.get().containsKey(rl)) {
                     try {
-                        return (Argument<Vec3>) ArgumentRegistry.SUPPLIER.get().getValue(rl).bake(sub);
+                        return (Argument<Vec3>) ArgumentRegistry.SUPPLIER.get().get(rl).bake(sub);
                     } catch (ClassCastException e) {
                         throw new JsonParseException("ID defined for vector object must be a vector argument type: " + json);
                     }
@@ -258,10 +258,10 @@ public class ActionJsonAdapters {
             if (!json.isJsonObject()) return new FixedNumberArgument(0);
             JsonObject sub = json.getAsJsonObject();
             if (sub.has("ID")) {
-                ResourceLocation rl = new ResourceLocation(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
+                ResourceLocation rl = ResourceLocation.parse(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
                 if (ArgumentRegistry.SUPPLIER.get().containsKey(rl)) {
                     try {
-                        return (Argument<Double>) ArgumentRegistry.SUPPLIER.get().getValue(rl).bake(sub);
+                        return (Argument<Double>) ArgumentRegistry.SUPPLIER.get().get(rl).bake(sub);
                     } catch (ClassCastException e) {
                         throw new JsonParseException("ID defined for number object must be a number argument type: " + json);
                     }
@@ -281,10 +281,10 @@ public class ActionJsonAdapters {
                 return new ResourceLocationArgument.Raw(enforceNamespace(json.getAsString(), Footwork.MODID));
             JsonObject sub = json.getAsJsonObject();
             if (sub.has("ID")) {
-                ResourceLocation rl = new ResourceLocation(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
+                ResourceLocation rl = ResourceLocation.parse(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
                 if (ArgumentRegistry.SUPPLIER.get().containsKey(rl)) {
                     try {
-                        return (Argument<ResourceLocation>) ArgumentRegistry.SUPPLIER.get().getValue(rl).bake(sub);
+                        return (Argument<ResourceLocation>) ArgumentRegistry.SUPPLIER.get().get(rl).bake(sub);
                     } catch (ClassCastException e) {
                         throw new JsonParseException("ID defined for resource location object must be a resource location argument type: " + json);
                     }
@@ -304,7 +304,7 @@ public class ActionJsonAdapters {
             if (json.isJsonPrimitive()) {
                 //the name of an item.
                 String name = json.getAsString();
-                if (ForgeRegistries.ITEMS.getValue(new ResourceLocation(name)) instanceof BlockItem bc) {
+                if (BuiltInRegistries.ITEM.get(ResourceLocation.parse(name)) instanceof BlockItem bc) {
                     return new RenderItemArgument().withNodes(new RenderNodeArgument().setBlockstate(bc.getBlock().defaultBlockState()));
                 }
                 RawItemStackArgument risa = new RawItemStackArgument().setItem(json.getAsString());
@@ -340,8 +340,8 @@ public class ActionJsonAdapters {
                 }.getType()));
             }
             if (!json.isJsonObject()) {
-                ResourceLocation rl = new ResourceLocation(enforceNamespace(json.getAsString(), Footwork.MODID));
-                if (ConditionRegistry.SUPPLIER.get().getValue(rl) instanceof SingletonConditionType sat) {
+                ResourceLocation rl = ResourceLocation.parse(enforceNamespace(json.getAsString(), Footwork.MODID));
+                if (ConditionRegistry.SUPPLIER.get().get(rl) instanceof SingletonConditionType sat) {
                     return sat.bake(null);
                 } else throw new JsonParseException("condition is not a singleton: " + json);
             }
@@ -355,9 +355,9 @@ public class ActionJsonAdapters {
                     id = id.substring(1);
                     tempOperation.addProperty("ID", id);
                 }
-                ResourceLocation rl = new ResourceLocation(enforceNamespace(id, Footwork.MODID));
+                ResourceLocation rl = ResourceLocation.parse(enforceNamespace(id, Footwork.MODID));
                 if (ConditionRegistry.SUPPLIER.get().containsKey(rl)) {
-                    final Condition bake = (Condition) ConditionRegistry.SUPPLIER.get().getValue(rl).bake(tempOperation);
+                    final Condition bake = (Condition) ConditionRegistry.SUPPLIER.get().get(rl).bake(tempOperation);
                     return flip ? NotCondition.of(bake) : bake;
                 }
                 Argument<?> a=ctx.deserialize(tempOperation, Argument.class);
@@ -378,20 +378,32 @@ public class ActionJsonAdapters {
                                   Type type,
                                   JsonDeserializationContext jsonDeserializationContext) throws JsonParseException {
             if (!json.isJsonObject()) {
-                ResourceLocation rl = new ResourceLocation(enforceNamespace(json.getAsString(), Footwork.MODID));
-                if (FilterRegistry.SUPPLIER.get().getValue(rl) instanceof SingletonFilterType sat) {
+                ResourceLocation rl = ResourceLocation.parse(enforceNamespace(json.getAsString(), Footwork.MODID));
+                if (FilterRegistry.SUPPLIER.get().get(rl) instanceof SingletonFilterType sat) {
                     return sat.bake(null);
                 } else throw new JsonParseException("filter is not a singleton: " + json);
             }
             JsonObject sub = json.getAsJsonObject();
             if (sub.has("ID")) {
-                ResourceLocation rl = new ResourceLocation(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
+                ResourceLocation rl = ResourceLocation.parse(enforceNamespace(sub.get("ID").getAsString(), Footwork.MODID));
                 if (FilterRegistry.SUPPLIER.get().containsKey(rl)) {
-                    return FilterRegistry.SUPPLIER.get().getValue(rl).bake(sub);
+                    return FilterRegistry.SUPPLIER.get().get(rl).bake(sub);
                 }
                 throw new JsonParseException("invalid ID " + rl + " defined for filter object: " + json);
             }
             throw new JsonParseException("no ID defined for filter object: " + json);
+        }
+    }
+
+    public static class ResourceLocationAdapter implements JsonDeserializer<ResourceLocation>, JsonSerializer<ResourceLocation> {
+        @Override
+        public ResourceLocation deserialize(JsonElement json, Type type, JsonDeserializationContext ctx) throws JsonParseException {
+            return ResourceLocation.parse(json.getAsString());
+        }
+
+        @Override
+        public JsonElement serialize(ResourceLocation src, Type type, JsonSerializationContext ctx) {
+            return new JsonPrimitive(src.toString());
         }
     }
 

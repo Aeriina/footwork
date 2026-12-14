@@ -28,7 +28,7 @@ public class MixinParalysis {
     }
 
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
-    private void noturn(CallbackInfo ci) {
+    private void noturn(double movementTime, CallbackInfo ci) {
         if (ClientEvents.paralysis) {
             accumulatedDX = 0.0D;
             accumulatedDY = 0.0D;

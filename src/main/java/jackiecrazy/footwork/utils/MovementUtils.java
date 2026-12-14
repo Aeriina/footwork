@@ -102,7 +102,7 @@ public class MovementUtils {
                                  boolean bypassEventCheck) {
         if (to instanceof LivingEntity le) {
             if (!bypassEventCheck) {
-                net.minecraftforge.event.entity.living.LivingKnockBackEvent event = net.minecraftforge.common.ForgeHooks.onLivingKnockBack(le, strength, xRatio, zRatio);
+                net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent event = net.neoforged.neoforge.common.CommonHooks.onLivingKnockBack(le, strength, xRatio, zRatio);
                 if (event.isCanceled()) return;
                 strength = event.getStrength();
                 xRatio = event.getRatioX();

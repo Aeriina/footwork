@@ -4,8 +4,6 @@ import jackiecrazy.footwork.Footwork;
 import jackiecrazy.footwork.api.CombatDamageSource;
 import jackiecrazy.footwork.api.FootworkDamageArchetype;
 import jackiecrazy.footwork.capability.action.ActionData;
-import jackiecrazy.footwork.capability.action.AttachAction;
-import jackiecrazy.footwork.capability.goal.GoalCapabilityProvider;
 import jackiecrazy.footwork.capability.resources.CombatData;
 import jackiecrazy.footwork.capability.resources.ICombatCapability;
 import jackiecrazy.footwork.capability.stylish.StylishData;
@@ -27,30 +25,32 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.event.AttachCapabilitiesEvent;
-import net.minecraftforge.event.OnDatapackSyncEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
-import net.minecraftforge.event.entity.living.*;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
-import java.util.UUID;
-
-@Mod.EventBusSubscriber(modid = Footwork.MODID)
+@EventBusSubscriber(modid = Footwork.MODID)
 public class EntityHandler {
 
-    private static final UUID uuid = UUID.fromString("98c361c7-de32-4f40-b129-d7752bac3712");
-    private static final UUID uuid2 = UUID.fromString("98c361c8-de32-4f40-b129-d7752bac3722");
+    private static final ResourceLocation ARMOR_REMOVAL_ID = ResourceLocation.fromNamespaceAndPath(Footwork.MODID, "temporary_armor_removal");
+    private static final ResourceLocation ARMOR_MULT_ID = ResourceLocation.fromNamespaceAndPath(Footwork.MODID, "temporary_armor_multiplier");
 
     @SubscribeEvent
-    public static void clear(TickEvent.LevelTickEvent e) {
-        if (e.level.getGameTime() % 600 == 0) {
+    public static void clear(LevelTickEvent.Post e) {
+        if (e.getLevel().getGameTime() % 600 == 0) {
             //every 30 seconds flush the caches fully
             ActionData.flushCache();
             TimeSlowData.flushCache();
@@ -69,24 +69,17 @@ public class EntityHandler {
     }
 
     @SubscribeEvent
-    public static void caps(AttachCapabilitiesEvent<Entity> e) {
-        e.addCapability(new ResourceLocation("footwork:targeting"), new GoalCapabilityProvider());
-        e.addCapability(new ResourceLocation("footwork:timeslow"), new TimeSlowData(e.getObject()));
-        e.addCapability(new ResourceLocation("footwork:actions"), new ActionData(new AttachAction(e.getObject())));
-    }
-
-    @SubscribeEvent
     public static void auxEffects(MobEffectEvent.Added e) {
-        if (e.getEffectInstance().getEffect() == FootworkEffects.CONFUSION.get()) {
+        if (e.getEffectInstance().is(FootworkEffects.CONFUSION)) {
             //accompanied by nausea
             e.getEntity().addEffect(new MobEffectInstance(MobEffects.CONFUSION, e.getEffectInstance().getDuration(), e.getEffectInstance().getAmplifier()));
         }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void damageAmp(LivingDamageEvent e) {
+    public static void damageAmp(LivingDamageEvent.Pre e) {
         if (e.getSource() instanceof CombatDamageSource cds) {
-            e.setAmount(e.getAmount() * cds.getMultiplier());
+            e.setNewDamage(e.getNewDamage() * cds.getMultiplier());
         }
     }
 
@@ -94,7 +87,7 @@ public class EntityHandler {
         if (s instanceof CombatDamageSource cds) {
             return cds.canProcAutoEffects();
         }
-        return s.getEntity() != null && s.getEntity() == s.getDirectEntity() && !s.is(DamageTypeTags.IS_EXPLOSION) && !s.is(DamageTypeTags.IS_PROJECTILE);//!s.isFire() && !s.isMagic() &&
+        return s.getEntity() != null && s.getEntity() == s.getDirectEntity() && !s.is(DamageTypeTags.IS_EXPLOSION) && !s.is(DamageTypeTags.IS_PROJECTILE);
     }
 
     static boolean isPhysicalAttack(DamageSource s) {
@@ -105,59 +98,58 @@ public class EntityHandler {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void pain(LivingHurtEvent e) {
+    public static void pain(LivingIncomingDamageEvent e) {
         LivingEntity uke = e.getEntity();
-        LivingEntity kek = null;
         DamageSource ds = e.getSource();
 
-        //damage recording, skip all else
-        ICombatCapability cap = CombatData.getCap(uke);
-
         //damage amping from vulnerable
-        if (uke.hasEffect(FootworkEffects.VULNERABLE.get()) && !isPhysicalAttack(ds))
-            e.setAmount(e.getAmount() + uke.getEffect(FootworkEffects.VULNERABLE.get()).getAmplifier() + 1);
-
-        if (ds.getDirectEntity() instanceof LivingEntity) {
-            kek = (LivingEntity) ds.getDirectEntity();
+        if (uke.hasEffect(FootworkEffects.VULNERABLE) && !isPhysicalAttack(ds)) {
+            MobEffectInstance vuln = uke.getEffect(FootworkEffects.VULNERABLE);
+            if (vuln != null) {
+                e.setAmount(e.getAmount() + vuln.getAmplifier() + 1);
+            }
         }
 
         //armor piercing calculation
-        uke.getAttribute(Attributes.ARMOR).removeModifier(uuid);
-        uke.getAttribute(Attributes.ARMOR).removeModifier(uuid2);
-        if (ds instanceof CombatDamageSource cds) {
-            float mult = -cds.getArmorReductionPercentage();
-            if (mult != 0) {
-                AttributeModifier armor = new AttributeModifier(uuid2, "temporary armor multiplier", mult, AttributeModifier.Operation.MULTIPLY_TOTAL);
-                uke.getAttribute(Attributes.ARMOR).addTransientModifier(armor);
+        AttributeInstance armorAttr = uke.getAttribute(Attributes.ARMOR);
+        if (armorAttr != null) {
+            armorAttr.removeModifier(ARMOR_REMOVAL_ID);
+            armorAttr.removeModifier(ARMOR_MULT_ID);
+            if (ds instanceof CombatDamageSource cds) {
+                float mult = -cds.getArmorReductionPercentage();
+                if (mult != 0) {
+                    AttributeModifier armor = new AttributeModifier(ARMOR_MULT_ID, mult, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+                    armorAttr.addTransientModifier(armor);
+                }
             }
         }
 
         //item capabilities
         ItemStack ukemain = uke.getMainHandItem();
         ItemStack ukeoff = uke.getOffhandItem();
-        if (ukemain.getCapability(CombatManipulator.CAP).isPresent()) {
-            ICombatItemCapability icic = ukemain.getCapability(CombatManipulator.CAP).resolve().get();
-            e.setAmount(icic.onBeingHurt(e.getSource(), uke, ukemain, e.getAmount()));
+        ICombatItemCapability mainCap = ukemain.getCapability(CombatManipulator.CAP);
+        if (mainCap != null) {
+            e.setAmount(mainCap.onBeingHurt(e.getSource(), uke, ukemain, e.getAmount()));
         }
-        if (ukeoff.getCapability(CombatManipulator.CAP).isPresent()) {
-            ICombatItemCapability icic = ukeoff.getCapability(CombatManipulator.CAP).resolve().get();
-            e.setAmount(icic.onBeingHurt(e.getSource(), uke, ukeoff, e.getAmount()));
+        ICombatItemCapability offCap = ukeoff.getCapability(CombatManipulator.CAP);
+        if (offCap != null) {
+            e.setAmount(offCap.onBeingHurt(e.getSource(), uke, ukeoff, e.getAmount()));
         }
         if (ds.getEntity() instanceof LivingEntity seme) {
-            if (seme.getMainHandItem().getCapability(CombatManipulator.CAP).isPresent()) {
-                ICombatItemCapability icic = seme.getMainHandItem().getCapability(CombatManipulator.CAP).resolve().get();
-                e.setAmount(icic.hurtStart(e.getSource(), seme, uke, seme.getMainHandItem(), e.getAmount()) * icic.damageMultiplier(seme, uke, seme.getMainHandItem()));
-                AttributeModifier armor = new AttributeModifier(uuid, "temporary armor removal", -icic.armorIgnoreAmount(e.getSource(), seme, uke, seme.getMainHandItem(), e.getAmount()), AttributeModifier.Operation.ADDITION);
-                uke.getAttribute(Attributes.ARMOR).addTransientModifier(armor);
+            ICombatItemCapability semeCap = seme.getMainHandItem().getCapability(CombatManipulator.CAP);
+            if (semeCap != null) {
+                e.setAmount(semeCap.hurtStart(e.getSource(), seme, uke, seme.getMainHandItem(), e.getAmount()) * semeCap.damageMultiplier(seme, uke, seme.getMainHandItem()));
+                if (armorAttr != null) {
+                    AttributeModifier armor = new AttributeModifier(ARMOR_REMOVAL_ID, -semeCap.armorIgnoreAmount(e.getSource(), seme, uke, seme.getMainHandItem(), e.getAmount()), AttributeModifier.Operation.ADD_VALUE);
+                    armorAttr.addTransientModifier(armor);
+                }
             }
         }
     }
 
     @SubscribeEvent
     public static void reload(OnDatapackSyncEvent e) {
-        for (ServerPlayer sp : e.getPlayerList().getPlayers()) {
-            ItemPreTransforms.sendItemData(sp);
-        }
+        e.getRelevantPlayers().forEach(ItemPreTransforms::sendItemData);
     }
 
     @SubscribeEvent
@@ -165,8 +157,7 @@ public class EntityHandler {
         if (e.getEntity() instanceof Mob mob) {
             mob.goalSelector.addGoal(-1, new NoGoal(mob));
             mob.targetSelector.addGoal(-1, new NoGoal(mob));
-            if (e.getEntity() instanceof PathfinderMob) {
-                PathfinderMob creature = (PathfinderMob) e.getEntity();
+            if (e.getEntity() instanceof PathfinderMob creature) {
                 mob.targetSelector.addGoal(0, new CompelledVengeanceGoal(creature));
                 mob.targetSelector.addGoal(0, new FearGoal(creature));
             }
@@ -176,72 +167,74 @@ public class EntityHandler {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void tanky(LivingDamageEvent e) {
+    public static void tanky(LivingDamageEvent.Pre e) {
         final LivingEntity uke = e.getEntity();
-        uke.getAttribute(Attributes.ARMOR).removeModifier(uuid);
-        uke.getAttribute(Attributes.ARMOR).removeModifier(uuid2);
-        if (e.getEntity().hasEffect(FootworkEffects.PETRIFY.get())) {
-            e.setAmount(e.getAmount() / 2);
-            CombatData.getCap(e.getEntity()).recordDamage(e.getAmount());
+        AttributeInstance armorAttr = uke.getAttribute(Attributes.ARMOR);
+        if (armorAttr != null) {
+            armorAttr.removeModifier(ARMOR_REMOVAL_ID);
+            armorAttr.removeModifier(ARMOR_MULT_ID);
         }
-        if (e.getSource().getEntity() instanceof LivingEntity) {
-            LivingEntity seme = ((LivingEntity) e.getSource().getEntity());
+        if (e.getEntity().hasEffect(FootworkEffects.PETRIFY)) {
+            e.setNewDamage(e.getNewDamage() / 2);
+            CombatData.getCap(e.getEntity()).recordDamage(e.getNewDamage());
+        }
+        if (e.getSource().getEntity() instanceof LivingEntity seme) {
             if (isMeleeAttack(e.getSource())) {
                 ItemStack sememain = seme.getMainHandItem();
-                if (sememain.getCapability(CombatManipulator.CAP).isPresent()) {
-                    ICombatItemCapability icic = sememain.getCapability(CombatManipulator.CAP).resolve().get();
-                    e.setAmount(icic.damageStart(e.getSource(), seme, uke, sememain, e.getAmount()));
+                ICombatItemCapability semeCap = sememain.getCapability(CombatManipulator.CAP);
+                if (semeCap != null) {
+                    e.setNewDamage(semeCap.damageStart(e.getSource(), seme, uke, sememain, e.getNewDamage()));
                 }
                 ItemStack ukemain = uke.getMainHandItem();
                 ItemStack ukeoff = uke.getOffhandItem();
-                if (ukemain.getCapability(CombatManipulator.CAP).isPresent()) {
-                    ICombatItemCapability icic = ukemain.getCapability(CombatManipulator.CAP).resolve().get();
-                    e.setAmount(icic.onBeingDamaged(e.getSource(), uke, ukemain, e.getAmount()));
+                ICombatItemCapability mainCap = ukemain.getCapability(CombatManipulator.CAP);
+                if (mainCap != null) {
+                    e.setNewDamage(mainCap.onBeingDamaged(e.getSource(), uke, ukemain, e.getNewDamage()));
                 }
-                if (ukeoff.getCapability(CombatManipulator.CAP).isPresent()) {
-                    ICombatItemCapability icic = ukeoff.getCapability(CombatManipulator.CAP).resolve().get();
-                    e.setAmount(icic.onBeingDamaged(e.getSource(), uke, ukeoff, e.getAmount()));
+                ICombatItemCapability offCap = ukeoff.getCapability(CombatManipulator.CAP);
+                if (offCap != null) {
+                    e.setNewDamage(offCap.onBeingDamaged(e.getSource(), uke, ukeoff, e.getNewDamage()));
                 }
             }
         }
-        if (e.getAmount() < 0) e.setCanceled(true);
+        if (e.getNewDamage() < 0) e.setNewDamage(0);
     }
 
     @SubscribeEvent
-    public static void tickMobs(LivingEvent.LivingTickEvent e) {
-        LivingEntity elb = e.getEntity();
-        if (CombatData.getCap(elb).isKnockdown() || CombatData.getCap(elb).isPinned() || elb.hasEffect(FootworkEffects.PETRIFY.get()) || elb.hasEffect(FootworkEffects.SLEEP.get()) || elb.hasEffect(FootworkEffects.PARALYSIS.get())) {
+    public static void tickMobs(EntityTickEvent.Post e) {
+        if (!(e.getEntity() instanceof LivingEntity elb)) return;
+        if (CombatData.getCap(elb).isKnockdown() || CombatData.getCap(elb).isPinned() || elb.hasEffect(FootworkEffects.PETRIFY) || elb.hasEffect(FootworkEffects.SLEEP) || elb.hasEffect(FootworkEffects.PARALYSIS)) {
             elb.setXRot(elb.xRotO);
             elb.setYRot(elb.yRotO);
             elb.yHeadRot = elb.yHeadRotO;
         }
-        //if(elb instanceof Player)System.out.println(GeneralUtils.getAttributeValueHandSensitive(elb, Attributes.ATTACK_DAMAGE, InteractionHand.OFF_HAND));
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void clearEffects(LivingDamageEvent e) {
+    public static void clearEffects(LivingDamageEvent.Post e) {
         LivingEntity uke = e.getEntity();
-        uke.removeEffect(FootworkEffects.DISTRACTION.get());
-        uke.removeEffect(FootworkEffects.FEAR.get());
-        uke.removeEffect(FootworkEffects.SLEEP.get());
+        uke.removeEffect(FootworkEffects.DISTRACTION);
+        uke.removeEffect(FootworkEffects.FEAR);
+        uke.removeEffect(FootworkEffects.SLEEP);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void noHealing(LivingHealEvent e) {
         LivingEntity uke = e.getEntity();
-        if (uke.hasEffect(FootworkEffects.PETRIFY.get())) {
+        if (uke.hasEffect(FootworkEffects.PETRIFY)) {
             e.setCanceled(true);
         }
-        if (uke.hasEffect(FootworkEffects.WOUND.get())) {
-            e.setAmount(e.getAmount() * (0.95f - (0.05f * (uke.getEffect(FootworkEffects.WOUND.get()).getAmplifier()))));
-            if(e.getAmount()<0)e.setCanceled(true);
+        if (uke.hasEffect(FootworkEffects.WOUND)) {
+            MobEffectInstance wound = uke.getEffect(FootworkEffects.WOUND);
+            if (wound != null) {
+                e.setAmount(e.getAmount() * (0.95f - (0.05f * wound.getAmplifier())));
+                if (e.getAmount() < 0) e.setCanceled(true);
+            }
         }
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
-    public static void updateDamage(LivingDamageEvent e) {
-        if (e.getSource() instanceof CombatDamageSource cds) cds.setFinalDamage(e.getAmount());
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void updateDamage(LivingDamageEvent.Post e) {
+        if (e.getSource() instanceof CombatDamageSource cds) cds.setFinalDamage(e.getNewDamage());
     }
-
-    //todo run actions on unload/end
 }

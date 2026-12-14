@@ -1,35 +1,40 @@
 package jackiecrazy.footwork.move.motionframe.render;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.syncher.EntityDataSerializer;
 import org.jetbrains.annotations.NotNull;
 
 public record RenderItemGroup(RenderNode... nodes) {
-    public static EntityDataSerializer<RenderItemGroup> SERIALIZER = new EntityDataSerializer<>() {
-
-        @Override
-        public void write(FriendlyByteBuf buf, RenderItemGroup mm) {
-            buf.writeInt(mm.nodes.length);
-            for (RenderNode i : mm.nodes) {
-                RenderNode.SERIALIZER.write(buf, i);
+    public static final StreamCodec<RegistryFriendlyByteBuf, RenderItemGroup> STREAM_CODEC = StreamCodec.of(
+            (buf, mm) -> {
+                buf.writeInt(mm.nodes.length);
+                for (RenderNode i : mm.nodes) {
+                    RenderNode.STREAM_CODEC.encode(buf, i);
+                }
+            },
+            buf -> {
+                int length = buf.readInt();
+                RenderNode[] mf = new RenderNode[length];
+                for (int x = 0; x < length; x++) {
+                    mf[x] = RenderNode.STREAM_CODEC.decode(buf);
+                }
+                return new RenderItemGroup(mf);
             }
+    );
+
+    public static final EntityDataSerializer<RenderItemGroup> SERIALIZER = new EntityDataSerializer<>() {
+        @Override
+        public @NotNull StreamCodec<? super RegistryFriendlyByteBuf, RenderItemGroup> codec() {
+            return STREAM_CODEC;
         }
 
         @Override
-        public @NotNull RenderItemGroup read(FriendlyByteBuf buf) {
-            int length = buf.readInt();
-            RenderNode[] mf = new RenderNode[length];
-            for (int x = 0; x < length; x++) {
-                mf[x] = RenderNode.SERIALIZER.read(buf);
-            }
-            return new RenderItemGroup(mf);
-        }
-
-        @Override
-        public @NotNull RenderItemGroup copy(RenderItemGroup mm) {
+        public @NotNull RenderItemGroup copy(@NotNull RenderItemGroup mm) {
             RenderNode[] ret = new RenderNode[mm.nodes.length];
             for (int x = 0; x < ret.length; x++) {
                 ret[x] = RenderNode.SERIALIZER.copy(mm.nodes[x]);
@@ -38,13 +43,13 @@ public record RenderItemGroup(RenderNode... nodes) {
         }
     };
 
-    public CompoundTag toTag() {
+    public CompoundTag toTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         ListTag list = new ListTag();
 
         for (RenderNode node : nodes()) {
             if (node != null) {
-                list.add(node.toTag());
+                list.add(node.toTag(registries));
             }
         }
 
@@ -52,7 +57,7 @@ public record RenderItemGroup(RenderNode... nodes) {
         return tag;
     }
 
-    public static RenderItemGroup fromTag(CompoundTag tag) {
+    public static RenderItemGroup fromTag(CompoundTag tag, HolderLookup.Provider registries) {
         if (tag == null || !tag.contains("nodes", Tag.TAG_LIST)) {
             return new RenderItemGroup(); // empty group
         }
@@ -61,7 +66,7 @@ public record RenderItemGroup(RenderNode... nodes) {
         RenderNode[] nodes = new RenderNode[list.size()];
 
         for (int i = 0; i < list.size(); i++) {
-            nodes[i] = RenderNode.fromTag(list.getCompound(i));
+            nodes[i] = RenderNode.fromTag(list.getCompound(i), registries);
         }
 
         return new RenderItemGroup(nodes);

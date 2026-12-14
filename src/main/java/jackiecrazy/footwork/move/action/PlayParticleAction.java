@@ -11,17 +11,18 @@ import jackiecrazy.footwork.move.condition.Condition;
 import jackiecrazy.footwork.move.condition.FalseCondition;
 import jackiecrazy.footwork.move.condition.TrueCondition;
 import jackiecrazy.footwork.move.utils.ActionContext;
+import net.minecraft.commands.arguments.ParticleArgument;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public class PlayParticleAction extends Action {
     private Argument<ResourceLocation> particle;
-    private transient ParticleType play;
+    private transient ParticleType<?> play;
     private String particle_parameters = "";
     private Condition seen_by_player = TrueCondition.INSTANCE;
     private Condition force = FalseCondition.INSTANCE;
@@ -30,16 +31,19 @@ public class PlayParticleAction extends Action {
 
     @Override
     public int perform(ActionContext actionContext) {
-        if (play == null)
-            play = ForgeRegistries.PARTICLE_TYPES.getValue(particle.resolve(actionContext));
-        //type/data, force, pos xyz, quantity, vel xyz, max speed
+        ResourceLocation particleId = particle.resolve(actionContext);
+        if (play == null && particleId != null)
+            play = BuiltInRegistries.PARTICLE_TYPE.get(particleId);
         ParticleOptions p;
         Vec3 pos = position.resolve(actionContext);
         Vec3 delta = this.delta.resolve(actionContext);
         Vec3 speed = this.velocity.resolve(actionContext);
-        if (play == null || pos == null || delta == null || speed == null) return 0;
+        if (play == null || particleId == null || pos == null || delta == null || speed == null) return 0;
         try {
-            p = play.getDeserializer().fromCommand(play, new StringReader(" " + particle_parameters));
+            String cmd = particle_parameters == null || particle_parameters.isEmpty()
+                    ? particleId.toString()
+                    : particleId + " " + particle_parameters;
+            p = ParticleArgument.readParticle(new StringReader(cmd), actionContext.target().level().registryAccess());
         } catch (CommandSyntaxException cse) {
             throw new RuntimeException(cse);
         }
@@ -50,8 +54,8 @@ public class PlayParticleAction extends Action {
                     if (speed.lengthSqr() == 0)
                         sl.sendParticles(sp, p, force.resolve(actionContext), pos.x, pos.y, pos.z, quantity.resolve(actionContext).intValue(), delta.x, delta.y, delta.z, delta.length());
                     else {
-                        double s=speed.length();
-                        for (int x = -1; x < quantity.resolve(actionContext).intValue(); x++) {//using this impl to support velocity...
+                        double s = speed.length();
+                        for (int x = -1; x < quantity.resolve(actionContext).intValue(); x++) {
                             sl.sendParticles(sp, p, force.resolve(actionContext), pos.x + delta.x * Footwork.rand.nextDouble() * 2 - 1, pos.y + delta.y * Footwork.rand.nextDouble() * 2 - 1, pos.z + delta.z * Footwork.rand.nextDouble() * 2 - 1, 0, speed.x, speed.y, speed.z, s);
                         }
                     }
@@ -60,5 +64,4 @@ public class PlayParticleAction extends Action {
         }
         return 0;
     }
-    //position, type, direction if any
 }

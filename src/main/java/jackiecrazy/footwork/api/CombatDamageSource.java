@@ -164,9 +164,8 @@ public class CombatDamageSource extends DamageSource {
         return super.scalesWithDifficulty();
     }
 
-    @Override
     public boolean isIndirect() {
-        return indirect||getDirectEntity() != getEntity();
+        return indirect || getDirectEntity() != getEntity();
     }
 
     public CombatDamageSource setIndirect(boolean indirect) {

@@ -1,23 +1,20 @@
 package jackiecrazy.footwork.capability.timeslow;
 
-import jackiecrazy.footwork.networking.FootworkChannel;
+import jackiecrazy.footwork.Footwork;
 import jackiecrazy.footwork.networking.UpdateTimeSlowPacket;
-import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.UUID;
 
 public class TimeCapability implements ITimeChange {
-    private static final UUID GRAVITY = UUID.fromString("e2118f5c-8a42-43c2-bf39-6e6264a26ca5");
+    private static final ResourceLocation GRAVITY = ResourceLocation.fromNamespaceAndPath(Footwork.MODID, "time_slow_gravity");
     private final ArrayList<Tuple<Integer, Double>> modify = new ArrayList<>();
     WeakReference<Entity> bind;
     private double speed = 1;
@@ -41,19 +38,22 @@ public class TimeCapability implements ITimeChange {
             if (entry.getB() < spd) spd = entry.getB();
             if (entry.getA() > longest) longest = entry.getA();
         }
-        double prevSpd = speed;
         speed = spd;
         if (bind != null) {
             final Entity bound = bind.get();
+            if (bound == null) return;
 
             if (bound instanceof Player p) {
-                p.getAttribute(ForgeMod.ENTITY_GRAVITY.get()).removeModifier(GRAVITY);
-                p.getAttribute(ForgeMod.ENTITY_GRAVITY.get()).addTransientModifier(new AttributeModifier(GRAVITY, "time slow", speed - 1, AttributeModifier.Operation.MULTIPLY_TOTAL));
+                var attr = p.getAttribute(Attributes.GRAVITY);
+                if (attr != null) {
+                    attr.removeModifier(GRAVITY);
+                    attr.addTransientModifier(new AttributeModifier(GRAVITY, speed - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                }
             }
-            if (!bound.level().isClientSide)
-                FootworkChannel.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> bound), new UpdateTimeSlowPacket(bound.getId(), spd, longest));
+            if (!bound.level().isClientSide) {
+                PacketDistributor.sendToPlayersTrackingEntity(bound, new UpdateTimeSlowPacket(bound.getId(), spd, longest));
+            }
         }
-
     }
 
     @Override

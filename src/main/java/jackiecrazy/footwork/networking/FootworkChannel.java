@@ -1,16 +1,37 @@
 package jackiecrazy.footwork.networking;
 
 import jackiecrazy.footwork.Footwork;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
+@EventBusSubscriber(modid = Footwork.MODID)
 public class FootworkChannel {
     private static final String PROTOCOL_VERSION = "1";
-    public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(Footwork.MODID, "main"),
-            () -> PROTOCOL_VERSION,
-            PROTOCOL_VERSION::equals,
-            PROTOCOL_VERSION::equals
-    );
+
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        final PayloadRegistrar registrar = event.registrar(Footwork.MODID).versioned(PROTOCOL_VERSION);
+        registrar.playToClient(
+                UpdateTimeSlowPacket.TYPE,
+                UpdateTimeSlowPacket.STREAM_CODEC,
+                UpdateTimeSlowPacket::handle
+        );
+        registrar.playToServer(
+                AnimationTesterSavePacket.TYPE,
+                AnimationTesterSavePacket.STREAM_CODEC,
+                AnimationTesterSavePacket::handle
+        );
+        registrar.playToClient(
+                SyncItemDataPacket.TYPE,
+                SyncItemDataPacket.STREAM_CODEC,
+                SyncItemDataPacket::handle
+        );
+        registrar.playToClient(
+                SyncTagDataPacket.TYPE,
+                SyncTagDataPacket.STREAM_CODEC,
+                SyncTagDataPacket::handle
+        );
+    }
 }

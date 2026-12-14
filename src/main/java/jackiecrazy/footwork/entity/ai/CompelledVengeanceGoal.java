@@ -15,7 +15,7 @@ public class CompelledVengeanceGoal extends NearestAttackableTargetGoal<LivingEn
 
     @Override
     protected void findTarget() {
-        mob.getCapability(GoalCapabilityProvider.CAP).ifPresent(a -> {
+        GoalCapabilityProvider.getCap(mob).ifPresent(a -> {
             LivingEntity potential = a.getForcedTarget();
             if (potential != null && mob.distanceToSqr(potential) < 100)
                 target = potential;
@@ -38,7 +38,7 @@ public class CompelledVengeanceGoal extends NearestAttackableTargetGoal<LivingEn
     public void stop() {
         super.stop();
         target=null;
-        mob.getCapability(GoalCapabilityProvider.CAP).ifPresent(a -> a.setForcedTarget(null));
+        GoalCapabilityProvider.getCap(mob).ifPresent(a -> a.setForcedTarget(null));
     }
 
     @Override

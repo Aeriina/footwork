@@ -3,7 +3,7 @@ package jackiecrazy.footwork.event;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
 public class MeleeDamageSourceEvent extends LivingEvent {
     private final DamageSource original;

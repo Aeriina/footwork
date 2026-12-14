@@ -12,6 +12,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -28,7 +29,9 @@ public class DummyFlyingWeaponEntity extends FlyingItemEntity {
                                    Level level) {
         super(type, level);
         final ItemStack stack = new ItemStack(Items.IRON_AXE);
-        stack.enchant(Enchantments.ALL_DAMAGE_PROTECTION, 1);
+        level.registryAccess().registry(Registries.ENCHANTMENT)
+                .flatMap(reg -> reg.getHolder(Enchantments.PROTECTION))
+                .ifPresent(holder -> stack.enchant(holder, 1));
         //setHeldItem(ItemStack.EMPTY);
         setHeldItem(stack);
         //setFlipRender(true);

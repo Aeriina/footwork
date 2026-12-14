@@ -2,6 +2,7 @@ package jackiecrazy.footwork.move.argument.resourcelocation;
 
 import jackiecrazy.footwork.move.argument.Argument;
 import jackiecrazy.footwork.move.utils.ArgumentContext;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffect;
@@ -12,7 +13,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public class RegistryNameArgument extends ResourceLocationArgument {
     Argument<?> of;
@@ -20,16 +20,15 @@ public class RegistryNameArgument extends ResourceLocationArgument {
     @Override
     public ResourceLocation resolve(ArgumentContext argumentContext) {
         Object obj = of.resolve(argumentContext);
-        //awful everything
-        if (obj instanceof Item i) return ForgeRegistries.ITEMS.getKey(i);
-        if (obj instanceof ItemStack i) return ForgeRegistries.ITEMS.getKey(i.getItem());
-        if (obj instanceof EntityType<?> i) return ForgeRegistries.ENTITY_TYPES.getKey(i);
-        if (obj instanceof Entity i) return ForgeRegistries.ENTITY_TYPES.getKey(i.getType());
-        if (obj instanceof MobEffect i) return ForgeRegistries.MOB_EFFECTS.getKey(i);
-        if (obj instanceof MobEffectInstance i) return ForgeRegistries.MOB_EFFECTS.getKey(i.getEffect());
-        if (obj instanceof Block i) return ForgeRegistries.BLOCKS.getKey(i);
-        if (obj instanceof BlockState i) return ForgeRegistries.BLOCKS.getKey(i.getBlock());
-        if (obj instanceof SoundEvent i) return ForgeRegistries.SOUND_EVENTS.getKey(i);
+        if (obj instanceof Item i) return BuiltInRegistries.ITEM.getKey(i);
+        if (obj instanceof ItemStack i) return BuiltInRegistries.ITEM.getKey(i.getItem());
+        if (obj instanceof EntityType<?> i) return BuiltInRegistries.ENTITY_TYPE.getKey(i);
+        if (obj instanceof Entity i) return BuiltInRegistries.ENTITY_TYPE.getKey(i.getType());
+        if (obj instanceof MobEffect i) return BuiltInRegistries.MOB_EFFECT.getKey(i);
+        if (obj instanceof MobEffectInstance i) return BuiltInRegistries.MOB_EFFECT.getKey(i.getEffect().value());
+        if (obj instanceof Block i) return BuiltInRegistries.BLOCK.getKey(i);
+        if (obj instanceof BlockState i) return BuiltInRegistries.BLOCK.getKey(i.getBlock());
+        if (obj instanceof SoundEvent i) return BuiltInRegistries.SOUND_EVENT.getKey(i);
         return null;
     }
 }

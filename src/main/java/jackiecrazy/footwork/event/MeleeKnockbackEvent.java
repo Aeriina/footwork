@@ -1,12 +1,15 @@
 package jackiecrazy.footwork.event;
 
+import net.neoforged.neoforge.common.util.TriState;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.bus.api.Event;
 
-@Event.HasResult
 public class MeleeKnockbackEvent extends LivingEvent {
+    private TriState result = TriState.DEFAULT;
+    public TriState getResult() { return result; }
+    public void setResult(TriState result) { this.result = result; }
     protected final double originalStrength;
     protected final double originalRatioX, originalRatioZ;
     protected LivingEntity attacker;

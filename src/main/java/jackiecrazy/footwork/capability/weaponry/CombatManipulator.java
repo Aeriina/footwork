@@ -1,17 +1,21 @@
 package jackiecrazy.footwork.capability.weaponry;
 
+import jackiecrazy.footwork.Footwork;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityManager;
-import net.minecraftforge.common.capabilities.CapabilityToken;
-import net.minecraftforge.common.util.LazyOptional;
+import net.neoforged.neoforge.capabilities.ItemCapability;
+
+import java.util.Optional;
 
 public class CombatManipulator {
 
-    public static Capability<ICombatItemCapability> CAP = CapabilityManager.get(new CapabilityToken<>() {
-    });
+    public static final ItemCapability<ICombatItemCapability, Void> CAP = ItemCapability.createVoid(
+            ResourceLocation.fromNamespaceAndPath(Footwork.MODID, "combat_item"),
+            ICombatItemCapability.class
+    );
 
-    public static LazyOptional<ICombatItemCapability> getCap(ItemStack le) {
-        return le.getCapability(CAP);//.orElseThrow(() -> new IllegalArgumentException("attempted to find a nonexistent capability"));
+    public static Optional<ICombatItemCapability> getCap(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return Optional.empty();
+        return Optional.ofNullable(stack.getCapability(CAP));
     }
 }

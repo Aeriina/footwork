@@ -64,7 +64,7 @@ public class SpawnEntityAction extends Action {
                 });
                 if (summon != null) {
                     if (tag == null && summon instanceof Mob m) {
-                        m.finalizeSpawn(serverlevel, serverlevel.getCurrentDifficultyAt(summon.blockPosition()), MobSpawnType.COMMAND, null, null);
+                        m.finalizeSpawn(serverlevel, serverlevel.getCurrentDifficultyAt(summon.blockPosition()), MobSpawnType.COMMAND, null);
                     }
 
                     serverlevel.tryAddFreshEntityWithPassengers(summon);

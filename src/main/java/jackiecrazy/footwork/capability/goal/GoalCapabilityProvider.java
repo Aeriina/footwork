@@ -1,43 +1,20 @@
 package jackiecrazy.footwork.capability.goal;
 
-import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import jackiecrazy.footwork.Footwork;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityManager;
-import net.minecraftforge.common.capabilities.CapabilityToken;
-import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraftforge.common.util.LazyOptional;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import java.util.Optional;
 
-public class GoalCapabilityProvider implements ICapabilitySerializable<Tag> {
+public class GoalCapabilityProvider {
 
-    public static Capability<IGoalHelper> CAP = CapabilityManager.get(new CapabilityToken<>() {
-    });
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<IGoalHelper>> ATTACHMENT =
+            Footwork.ATTACHMENTS.register("targeting", () ->
+                    AttachmentType.<IGoalHelper>builder(GoalCapability::new).build());
 
-    public static LazyOptional<IGoalHelper> getCap(LivingEntity le) {
-        return le.getCapability(CAP);//.orElseThrow(() -> new IllegalArgumentException("attempted to find a nonexistent capability"));
-    }
-
-
-    private IGoalHelper instance = new GoalCapability();
-
-    @Nonnull
-    @Override
-    public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> cap, @Nullable Direction side) {
-        return CAP.orEmpty(cap, LazyOptional.of(()->instance));
-    }
-
-    @Override
-    public Tag serializeNBT() {
-        return new CompoundTag();
-    }
-
-    @Override
-    public void deserializeNBT(Tag nbt) {
-
+    public static Optional<IGoalHelper> getCap(LivingEntity le) {
+        if (le == null) return Optional.empty();
+        return Optional.of(le.getData(ATTACHMENT));
     }
 }

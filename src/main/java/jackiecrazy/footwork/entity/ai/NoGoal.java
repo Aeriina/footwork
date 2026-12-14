@@ -19,7 +19,7 @@ public class NoGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return e.hasEffect(FootworkEffects.PETRIFY.get()) || e.hasEffect(FootworkEffects.PARALYSIS.get()) || e.hasEffect(FootworkEffects.SLEEP.get());
+        return e.hasEffect(FootworkEffects.PETRIFY) || e.hasEffect(FootworkEffects.PARALYSIS) || e.hasEffect(FootworkEffects.SLEEP);
     }
 
     @Override

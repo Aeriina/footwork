@@ -31,7 +31,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -432,10 +432,10 @@ public class ItemEntityRenderer extends EntityRenderer<FlyingItemEntity> {
         //float r = 0.6f, g = 0.8f, b = 1.0f;
         int light = 15728880;
 
-        consumer.vertex(matrix, p1.x(), p1.y(), p1.z()).color(r, g, b, alpha).uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(normalMatrix, NORMAL.x(), NORMAL.y(), NORMAL.z()).endVertex();
-        consumer.vertex(matrix, p2.x(), p2.y(), p2.z()).color(r, g, b, alpha).uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(normalMatrix, NORMAL.x(), NORMAL.y(), NORMAL.z()).endVertex();
-        consumer.vertex(matrix, p3.x(), p3.y(), p3.z()).color(r, g, b, alpha).uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(normalMatrix, NORMAL.x(), NORMAL.y(), NORMAL.z()).endVertex();
-        consumer.vertex(matrix, p4.x(), p4.y(), p4.z()).color(r, g, b, alpha).uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(normalMatrix, NORMAL.x(), NORMAL.y(), NORMAL.z()).endVertex();
+        consumer.addVertex(matrix, p1.x(), p1.y(), p1.z()).setColor(r, g, b, alpha).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, NORMAL.x(), NORMAL.y(), NORMAL.z());
+        consumer.addVertex(matrix, p2.x(), p2.y(), p2.z()).setColor(r, g, b, alpha).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, NORMAL.x(), NORMAL.y(), NORMAL.z());
+        consumer.addVertex(matrix, p3.x(), p3.y(), p3.z()).setColor(r, g, b, alpha).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, NORMAL.x(), NORMAL.y(), NORMAL.z());
+        consumer.addVertex(matrix, p4.x(), p4.y(), p4.z()).setColor(r, g, b, alpha).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, NORMAL.x(), NORMAL.y(), NORMAL.z());
     }
 
 
@@ -462,53 +462,36 @@ public class ItemEntityRenderer extends EntityRenderer<FlyingItemEntity> {
         }
 
         @Override
-        public VertexConsumer color(int r, int g, int b, int a) {
+        public VertexConsumer addVertex(float x, float y, float z) {
+            return base.addVertex(x, y, z);
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
             if (re >= 0) r = (int) (re * 255);
             if (gr >= 0) g = (int) (gr * 255);
             if (bl >= 0) b = (int) (bl * 255);
-            // Override with custom alpha
-            return base.color(r, g, b, (int) (alpha * 255));
-        }
-
-        // Delegate everything else
-        @Override
-        public VertexConsumer vertex(double x, double y, double z) {
-            return base.vertex(x, y, z);
+            return base.setColor(r, g, b, (int) (alpha * 255));
         }
 
         @Override
-        public VertexConsumer uv(float u, float v) {
-            return base.uv(u, v);
+        public VertexConsumer setUv(float u, float v) {
+            return base.setUv(u, v);
         }
 
         @Override
-        public VertexConsumer overlayCoords(int u, int v) {
-            return base.overlayCoords(u, v);
+        public VertexConsumer setUv1(int u, int v) {
+            return base.setUv1(u, v);
         }
 
         @Override
-        public VertexConsumer uv2(int u, int v) {
-            return base.uv2(u, v);
+        public VertexConsumer setUv2(int u, int v) {
+            return base.setUv2(u, v);
         }
 
         @Override
-        public VertexConsumer normal(float x, float y, float z) {
-            return base.normal(x, y, z);
-        }
-
-        @Override
-        public void endVertex() {
-            base.endVertex();
-        }
-
-        @Override
-        public void defaultColor(int r, int g, int b, int a) {
-            base.defaultColor(r, g, b, a);
-        }
-
-        @Override
-        public void unsetDefaultColor() {
-            base.unsetDefaultColor();
+        public VertexConsumer setNormal(float x, float y, float z) {
+            return base.setNormal(x, y, z);
         }
     }
 
